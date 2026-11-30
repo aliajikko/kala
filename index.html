@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F7F3EC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#132A30" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kala">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Kala — Little Rhythms for Your Day</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-mark">Kala</div>
+      <div class="top-pills">
+        <button class="pill" id="phase-pill" title="Current stage">11w 6d</button>
+        <button class="pill pill-gold" id="coin-pill" title="Open Puppush Boutique">45</button>
+        <button class="icon-btn" id="settings-btn" aria-label="Settings"></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="screen active" id="screen-today"></section>
+      <section class="screen" id="screen-move"></section>
+      <section class="screen" id="screen-nourish"></section>
+      <section class="screen" id="screen-sanctuary"></section>
+      <section class="screen" id="screen-garden"></section>
+    </main>
+
+    <div class="roamer-rail" id="roamer-rail" hidden>
+      <div class="roamer-sprite" id="roamer-sprite" title="Tap Puppush for a purr"></div>
+    </div>
+
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Main navigation"></nav>
+  </div>
+
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-sheet" id="modal-sheet"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/content.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/puppush.js"></script>
+  <script src="js/games-sanctuary.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
