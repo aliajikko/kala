@@ -1,25 +1,23 @@
 /* ==========================================================================
-   Kala — State Store, 6-Phase Lifecycle Engine & 20-Min Game Cap
-   Strict localStorage isolation: all keys prefixed with `kala_`
+   Kala v2 — State Store, Balanced XP Growth System & 20-Min Game Cap
+   Hydration: 1 glass (250 ml) = +1 XP, reaching 8 glasses (2000 ml) = +5 XP bonus
    ========================================================================== */
 
 window.KalaState = (() => {
   const STORAGE_KEY = "kala_state_v1";
-  const DEFAULT_EDD = "2027-06-15"; // 11w 6d on 2026-11-30
-  const GAME_DAILY_LIMIT_SEC = 20 * 60; // 20 minutes per day
+  const DEFAULT_EDD = "2027-06-15";
+  const GAME_DAILY_LIMIT_SEC = 20 * 60;
 
   function todayStr() {
     const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   function defaultState() {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       updatedAt: new Date().toISOString(),
+      meta: { freshStart: 1 }, // one-time fresh start marker (see normalizeState)
       profile: {
         dueDate: DEFAULT_EDD,
         birthDate: null,
@@ -27,10 +25,11 @@ window.KalaState = (() => {
         phaseOverride: null
       },
       economy: {
-        moonbeams: 45,
-        totalEarned: 45,
+        xp: 0, // Starts as Baby Kitten Puppush
+        moonbeams: 0,
+        totalEarned: 0,
         ownedItems: ["gar_ferns"],
-        equippedPuppush: { head: null, neck: null, aura: null },
+        equippedPuppush: { head: null, eyes: null, neck: null, body: null, aura: null },
         equippedGarden: { gate: null, lights: null, decor: ["gar_ferns"] }
       },
       dailyLogs: {},
@@ -42,31 +41,80 @@ window.KalaState = (() => {
         breatheCount: 0,
         moodHistory: [],
         seenHusbandNotes: [],
-        customHusbandNotes: [] // Ready for Ali to add personal notes later
+        customHusbandNotes: []
       },
+      gratitude: [], // [{ date: "YYYY-MM-DD", text, theme }], one entry per day
       game: {
         date: todayStr(),
         secondsPlayedToday: 0,
         bestScore: 0
       },
       settings: {
-        theme: "light", // "light" | "dark"
+        theme: "light",
         soundEnabled: true,
         roamingPuppush: true,
-        gymDays: [0, 2, 4] // Sun, Tue, Thu
+        gymDays: [0, 2, 4]
       }
     };
   }
 
-  let state = load();
+  const FRESH_START_VERSION = 1;
   const listeners = new Set();
+  let state = load();
+
+  function isPlainObject(v) { return Boolean(v) && typeof v === "object" && !Array.isArray(v); }
+
+  /* Merge a saved or cloud state over the defaults, fill anything an older
+     version did not save, and apply the one-time fresh start.
+     The marker is read from the RAW object, before the merge, because the
+     defaults already carry it. Returns { state, didReset }. */
+  function normalizeState(raw) {
+    const merged = deepMerge(defaultState(), raw);
+    const fresh = defaultState();
+
+    if (!isPlainObject(merged.economy)) merged.economy = fresh.economy;
+    const eco = merged.economy;
+    if (typeof eco.xp !== "number" || !isFinite(eco.xp)) eco.xp = 0;
+    if (typeof eco.moonbeams !== "number" || !isFinite(eco.moonbeams)) eco.moonbeams = 0;
+    if (typeof eco.totalEarned !== "number" || !isFinite(eco.totalEarned)) eco.totalEarned = 0;
+    if (!Array.isArray(eco.ownedItems)) eco.ownedItems = fresh.economy.ownedItems;
+    if (!isPlainObject(eco.equippedPuppush)) eco.equippedPuppush = fresh.economy.equippedPuppush;
+    else eco.equippedPuppush = { ...fresh.economy.equippedPuppush, ...eco.equippedPuppush };
+    if (!isPlainObject(eco.equippedGarden)) eco.equippedGarden = fresh.economy.equippedGarden;
+    else eco.equippedGarden = { ...fresh.economy.equippedGarden, ...eco.equippedGarden };
+    if (!Array.isArray(eco.equippedGarden.decor)) eco.equippedGarden.decor = [];
+
+    if (!Array.isArray(merged.gratitude)) merged.gratitude = [];
+    if (!isPlainObject(merged.dailyLogs)) merged.dailyLogs = {};
+    if (!isPlainObject(merged.meta)) merged.meta = {};
+
+    const rawMarker = isPlainObject(raw) && isPlainObject(raw.meta) ? Number(raw.meta.freshStart) : 0;
+    const didReset = isPlainObject(raw) && !(rawMarker >= FRESH_START_VERSION);
+    if (didReset) {
+      const d = defaultState().economy;
+      eco.xp = 0;
+      eco.moonbeams = 0;
+      eco.totalEarned = 0;
+      eco.ownedItems = d.ownedItems;
+      eco.equippedPuppush = d.equippedPuppush;
+      eco.equippedGarden = d.equippedGarden;
+    }
+    if (!(Number(merged.meta.freshStart) >= FRESH_START_VERSION)) merged.meta.freshStart = FRESH_START_VERSION;
+    return { state: merged, didReset };
+  }
 
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return deepMerge(defaultState(), parsed);
+      const res = normalizeState(parsed);
+      if (res.didReset) {
+        /* save() is not usable this early, so write the reset copy directly */
+        res.state.updatedAt = new Date().toISOString();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(res.state)); } catch {}
+      }
+      return res.state;
     } catch {
       return defaultState();
     }
@@ -87,24 +135,14 @@ window.KalaState = (() => {
 
   function save(triggerSync = true) {
     state.updatedAt = new Date().toISOString();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
     listeners.forEach(fn => fn(state));
     if (triggerSync && window.KalaSync) window.KalaSync.schedulePush();
   }
 
   function get() { return state; }
-
-  function replaceAll(newState) {
-    state = deepMerge(defaultState(), newState);
-    save(false);
-  }
-
-  function subscribe(fn) {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
-  }
+  function replaceAll(newState) { state = normalizeState(newState).state; save(false); }
+  function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   function getTodayLog() {
     const key = todayStr();
@@ -112,17 +150,34 @@ window.KalaState = (() => {
       state.dailyLogs[key] = {
         tide: "steady",
         waterGlasses: 0,
+        waterBonusClaimed: false,
         vitaminTaken: false,
         completedRituals: [],
-        dailySweepDone: false,
-        lowTideRestClaimed: false,
-        mood: null
+        mood: null,
+        cupCard: null,
+        cupEarned: 0
       };
     }
     return state.dailyLogs[key];
   }
 
-  /* 6-Phase Lifecycle Calculation (11w 6d on 2026-11-30 → 18 Months Postpartum) */
+  /* 4-Stage Puppush Growth from XP (Baby Kitten -> Toddler -> Teen -> Adult Male at 5,000 XP) */
+  function getPuppushStage() {
+    const xp = state.economy.xp || 0;
+    const stages = window.KALA_CONTENT.growthStages;
+    for (let i = stages.length - 1; i >= 0; i--) {
+      if (xp >= stages[i].minXp) {
+        const cur = stages[i];
+        const next = stages[i + 1];
+        if (!next) return { ...cur, xp, pct: 100, toNext: 0 };
+        const span = next.minXp - cur.minXp;
+        const pct = Math.min(100, Math.round(((xp - cur.minXp) / span) * 100));
+        return { ...cur, xp, pct, toNext: next.minXp - xp, nextLabel: next.label };
+      }
+    }
+    return { ...stages[0], xp, pct: 0, toNext: stages[1].minXp, nextLabel: stages[1].label };
+  }
+
   function getLifecycle() {
     const now = new Date();
     const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -136,11 +191,10 @@ window.KalaState = (() => {
       if (daysPost >= 365) phaseId = "p6_toddler";
       else if (daysPost >= 183) phaseId = "p5_strength";
       else if (daysPost >= 42) phaseId = "p4_rebuild";
-
       if (state.profile.phaseOverride) phaseId = state.profile.phaseOverride;
-      const phaseObj = window.KALA_CONTENT.phases.find(p => p.id === phaseId) || window.KALA_CONTENT.phases[2];
+      const phase = window.KALA_CONTENT.phases.find(p => p.id === phaseId) || window.KALA_CONTENT.phases[2];
       const badge = weeksPost < 12 ? `Week ${weeksPost + 1} with Baby` : `${monthsPost} mos with Baby`;
-      return { isPostpartum: true, daysPost, weeksPost, monthsPost, phaseId, phase: phaseObj, badge };
+      return { isPostpartum: true, daysPost, weeksPost, monthsPost, phaseId, phase, badge };
     }
 
     const edd = new Date((state.profile.dueDate || DEFAULT_EDD) + "T00:00:00");
@@ -148,52 +202,61 @@ window.KalaState = (() => {
     const gestDays = Math.max(0, Math.min(294, 280 - daysLeft));
     const weeks = Math.floor(gestDays / 7);
     const remDays = gestDays % 7;
-
     let phaseId = weeks >= 28 ? "p2_late" : "p1_early_mid";
     if (state.profile.phaseOverride) phaseId = state.profile.phaseOverride;
-    const phaseObj = window.KALA_CONTENT.phases.find(p => p.id === phaseId) || window.KALA_CONTENT.phases[0];
-    return {
-      isPostpartum: false,
-      weeks,
-      remDays,
-      daysLeft: Math.max(0, daysLeft),
-      phaseId,
-      phase: phaseObj,
-      badge: `${weeks}w ${remDays}d`
-    };
+    const phase = window.KALA_CONTENT.phases.find(p => p.id === phaseId) || window.KALA_CONTENT.phases[0];
+    return { isPostpartum: false, weeks, remDays, daysLeft: Math.max(0, daysLeft), phaseId, phase, badge: `${weeks}w ${remDays}d` };
   }
 
-  function addMoonbeams(amount, reasonText) {
-    state.economy.moonbeams += amount;
-    state.economy.totalEarned += amount;
+  /* Award XP + Moonbeams meaningfully */
+  function awardProgress(xpGain, coinGain, reasonText) {
+    const prevStage = getPuppushStage().id;
+    state.economy.xp = (state.economy.xp || 0) + xpGain;
+    state.economy.moonbeams += coinGain;
+    state.economy.totalEarned += coinGain;
+    const newStage = getPuppushStage().id;
     save();
-    window.dispatchEvent(new CustomEvent("kala:ritual-complete", { detail: { amount, reasonText } }));
+    window.dispatchEvent(new CustomEvent("kala:ritual-complete", {
+      detail: { xpGain, coinGain, reasonText, evolved: prevStage !== newStage }
+    }));
+    return { evolved: prevStage !== newStage, stage: getPuppushStage() };
+  }
+
+  /* Hydration: 1 glass (250ml) = +1 XP/+1 Moonbeam; hitting 8 glasses (2000ml) = +5 XP/+5 Moonbeams bonus */
+  function logWaterGlass() {
+    const log = getTodayLog();
+    log.waterGlasses += 1;
+    const ml = log.waterGlasses * 250;
+    let bonus = false;
+    if (log.waterGlasses >= 8 && !log.waterBonusClaimed) {
+      log.waterBonusClaimed = true;
+      bonus = true;
+      awardProgress(6, 6, "2000ml Hydration Goal!");
+    } else {
+      awardProgress(1, 1, "Moon Water");
+    }
+    return { glasses: log.waterGlasses, ml, bonus };
   }
 
   function buyOrEquip(itemId) {
     const item = window.KALA_CONTENT.boutiqueItems.find(i => i.id === itemId);
     if (!item) return { ok: false, msg: "Item not found" };
-
     const owned = state.economy.ownedItems.includes(itemId);
     if (!owned) {
       if (state.economy.moonbeams < item.price) {
-        return { ok: false, msg: `Need ${item.price - state.economy.moonbeams} more Moonbeams ✨` };
+        return { ok: false, msg: `Need ${item.price - state.economy.moonbeams} more Moonbeams` };
       }
       state.economy.moonbeams -= item.price;
       state.economy.ownedItems.push(itemId);
     }
-
     if (item.category === "puppush") {
       const cur = state.economy.equippedPuppush[item.slot];
       state.economy.equippedPuppush[item.slot] = (cur === itemId && owned) ? null : itemId;
     } else {
       if (item.slot === "decor") {
         const list = state.economy.equippedGarden.decor;
-        if (list.includes(itemId) && owned) {
-          state.economy.equippedGarden.decor = list.filter(x => x !== itemId);
-        } else if (!list.includes(itemId)) {
-          list.push(itemId);
-        }
+        if (list.includes(itemId) && owned) state.economy.equippedGarden.decor = list.filter(x => x !== itemId);
+        else if (!list.includes(itemId)) list.push(itemId);
       } else {
         const cur = state.economy.equippedGarden[item.slot];
         state.economy.equippedGarden[item.slot] = (cur === itemId && owned) ? null : itemId;
@@ -203,7 +266,6 @@ window.KalaState = (() => {
     return { ok: true, purchased: !owned, item };
   }
 
-  /* 20-Minute Daily Lockout for Moonlight Hop Mini-Game */
   function getGameRemainingSec() {
     const today = todayStr();
     if (state.game.date !== today) {
@@ -216,27 +278,19 @@ window.KalaState = (() => {
 
   function addGameSeconds(sec, score) {
     const today = todayStr();
-    if (state.game.date !== today) {
-      state.game.date = today;
-      state.game.secondsPlayedToday = 0;
-    }
+    if (state.game.date !== today) { state.game.date = today; state.game.secondsPlayedToday = 0; }
     state.game.secondsPlayedToday = Math.min(GAME_DAILY_LIMIT_SEC, state.game.secondsPlayedToday + sec);
     if (score > state.game.bestScore) state.game.bestScore = score;
     save();
   }
 
-  /* Ready-to-populate Husband Notes Hook */
   function getAllHusbandNotes() {
     return [...window.KALA_CONTENT.husbandNotes, ...(state.sanctuary.customHusbandNotes || [])];
   }
 
   function addCustomHusbandNote(text, tag = "anytime") {
     if (!text.trim()) return;
-    state.sanctuary.customHusbandNotes.push({
-      id: "note_" + Date.now(),
-      tag,
-      text: text.trim()
-    });
+    state.sanctuary.customHusbandNotes.push({ id: "note_" + Date.now(), tag, text: text.trim() });
     save();
   }
 
@@ -262,7 +316,7 @@ window.KalaState = (() => {
     if (idx >= 0) state.sanctuary.moodHistory[idx].mood = moodId;
     else state.sanctuary.moodHistory.unshift({ date: today, mood: moodId });
     state.sanctuary.moodHistory = state.sanctuary.moodHistory.slice(0, 60);
-    if (firstToday) addMoonbeams(5, "Gentle check-in");
+    if (firstToday) awardProgress(1, 1, "Gentle check-in");
     else save();
   }
 
@@ -272,18 +326,17 @@ window.KalaState = (() => {
     if (!recent.length) return "Kala Mood Summary: No check-ins recorded yet.";
     const counts = { calm: 0, tender: 0, heavy: 0, stormy: 0 };
     recent.forEach(r => { if (counts[r.mood] !== undefined) counts[r.mood]++; });
-    const lines = [
+    return [
       `Kala Private Mood Summary (${lc.badge} — ${lc.phase.label})`,
       `Last ${recent.length} check-ins: Calm (${counts.calm}), Tender (${counts.tender}), Heavy (${counts.heavy}), Stormy (${counts.stormy})`,
       "",
       ...recent.slice(0, 14).map(r => `• ${r.date}: ${r.mood}`)
-    ];
-    return lines.join("\n");
+    ].join("\n");
   }
 
   return {
     get, save, replaceAll, subscribe, todayStr, getTodayLog,
-    getLifecycle, addMoonbeams, buyOrEquip,
+    getPuppushStage, getLifecycle, awardProgress, logWaterGlass, buyOrEquip,
     getGameRemainingSec, addGameSeconds,
     getAllHusbandNotes, addCustomHusbandNote, drawSurpriseNote,
     logMood, exportMoodSummaryText
