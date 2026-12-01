@@ -420,7 +420,10 @@ body::before {
   max-width: 480px;
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
   height: var(--roam-h);
-  pointer-events: none;
+  /* Solid strip, fading in at the top, so the roaming Puppush never sits on top of buttons or text.
+     The app shell already leaves this much room at the bottom of every screen. */
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg-canvas) 0%, transparent) 0, var(--bg-canvas) 12px);
+  pointer-events: auto;
   z-index: 35;
 }
 .roamer-sprite {
