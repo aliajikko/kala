@@ -1,0 +1,205 @@
+{
+ "version": 3,
+ "frame": {
+  "w": 384,
+  "h": 352,
+  "cols": 8,
+  "fps": 12
+ },
+ "stages": {
+  "kitten": {
+   "idle": {
+    "url": "./assets/puppush-clips/kitten-idle.webp",
+    "frames": 48
+   },
+   "sleep": {
+    "url": "./assets/puppush-clips/kitten-sleep.webp",
+    "frames": 48
+   },
+   "stretch": {
+    "url": "./assets/puppush-clips/kitten-stretch.webp",
+    "frames": 48
+   },
+   "play": {
+    "url": "./assets/puppush-clips/kitten-play.webp",
+    "frames": 48
+   },
+   "hunt": {
+    "url": "./assets/puppush-clips/kitten-hunt.webp",
+    "frames": 48
+   },
+   "walk": {
+    "url": "./assets/puppush-clips/kitten-walk.webp",
+    "frames": 48
+   },
+   "jump": {
+    "url": "./assets/puppush-clips/kitten-jump.webp",
+    "frames": 48
+   },
+   "fall": {
+    "url": "./assets/puppush-clips/kitten-fall.webp",
+    "frames": 48
+   }
+  },
+  "toddler": {
+   "idle": {
+    "url": "./assets/puppush-clips/toddler-idle.webp",
+    "frames": 48
+   },
+   "sleep": {
+    "url": "./assets/puppush-clips/toddler-sleep.webp",
+    "frames": 48
+   },
+   "stretch": {
+    "url": "./assets/puppush-clips/toddler-stretch.webp",
+    "frames": 48
+   },
+   "play": {
+    "url": "./assets/puppush-clips/toddler-play.webp",
+    "frames": 48
+   },
+   "hunt": {
+    "url": "./assets/puppush-clips/toddler-hunt.webp",
+    "frames": 48
+   },
+   "walk": {
+    "url": "./assets/puppush-clips/toddler-walk.webp",
+    "frames": 48
+   },
+   "jump": {
+    "url": "./assets/puppush-clips/toddler-jump.webp",
+    "frames": 48
+   },
+   "fall": {
+    "url": "./assets/puppush-clips/toddler-fall.webp",
+    "frames": 48
+   }
+  },
+  "teen": {
+   "idle": {
+    "url": "./assets/puppush-clips/teen-idle.webp",
+    "frames": 48
+   },
+   "sleep": {
+    "url": "./assets/puppush-clips/teen-sleep.webp",
+    "frames": 48
+   },
+   "stretch": {
+    "url": "./assets/puppush-clips/teen-stretch.webp",
+    "frames": 48
+   },
+   "play": {
+    "url": "./assets/puppush-clips/teen-play.webp",
+    "frames": 48
+   },
+   "hunt": {
+    "url": "./assets/puppush-clips/teen-hunt.webp",
+    "frames": 48
+   },
+   "walk": {
+    "url": "./assets/puppush-clips/teen-walk.webp",
+    "frames": 48
+   },
+   "jump": {
+    "url": "./assets/puppush-clips/teen-jump.webp",
+    "frames": 48
+   },
+   "fall": {
+    "url": "./assets/puppush-clips/teen-fall.webp",
+    "frames": 48
+   }
+  },
+  "adult": {
+   "idle": {
+    "url": "./assets/puppush-clips/adult-idle.webp",
+    "frames": 48
+   },
+   "sleep": {
+    "url": "./assets/puppush-clips/adult-sleep.webp",
+    "frames": 48
+   },
+   "stretch": {
+    "url": "./assets/puppush-clips/adult-stretch.webp",
+    "frames": 48
+   },
+   "play": {
+    "url": "./assets/puppush-clips/adult-play.webp",
+    "frames": 48
+   },
+   "hunt": {
+    "url": "./assets/puppush-clips/adult-hunt.webp",
+    "frames": 48
+   },
+   "walk": {
+    "url": "./assets/puppush-clips/adult-walk.webp",
+    "frames": 48
+   },
+   "jump": {
+    "url": "./assets/puppush-clips/adult-jump.webp",
+    "frames": 48
+   },
+   "fall": {
+    "url": "./assets/puppush-clips/adult-fall.webp",
+    "frames": 48
+   }
+  }
+ },
+ "anchors": {
+  "kitten": {
+   "eyeL": [
+    232.5,
+    236.0
+   ],
+   "eyeR": [
+    250.3,
+    233.1
+   ],
+   "tag": [
+    243.3,
+    258.7
+   ]
+  },
+  "toddler": {
+   "eyeL": [
+    237.2,
+    220.4
+   ],
+   "eyeR": [
+    256.9,
+    219.2
+   ],
+   "tag": [
+    248.9,
+    247.8
+   ]
+  },
+  "teen": {
+   "eyeL": [
+    240.8,
+    199.9
+   ],
+   "eyeR": [
+    263.3,
+    199.4
+   ],
+   "tag": [
+    255.0,
+    234.5
+   ]
+  },
+  "adult": {
+   "eyeL": [
+    240.4,
+    182.4
+   ],
+   "eyeR": [
+    266.7,
+    180.6
+   ],
+   "tag": [
+    256.7,
+    221.5
+   ]
+  }
+ }
+}
