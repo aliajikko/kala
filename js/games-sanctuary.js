@@ -70,7 +70,7 @@ window.KalaExperiences = (() => {
           <div style="text-align:center;padding:12px 4px;">
             <div style="width:140px;height:125px;margin:0 auto;">${window.PuppushRig.renderSVG({ mood: "star", equipped: window.KalaState.get().economy.equippedPuppush })}</div>
             <h2 class="hero-greeting" style="font-size:22px;">Beautifully Done</h2>
-            <p class="subtitle">You finished ${ritual.title} and earned +${ritual.xp} XP & +${ritual.coins} Moonbeams.</p>
+            <p class="subtitle">${ritual.xp > 0 ? `You finished ${ritual.title} and earned +${ritual.xp} XP and +${ritual.coins} Moonbeams.` : `You finished ${ritual.title}. That is a full day of movement.`}</p>
             <button class="btn btn-primary" onclick="KalaUI.closeModal()">Back to Move</button>
           </div>`;
         return;

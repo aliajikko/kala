@@ -10,6 +10,7 @@ window.KalaState = (() => {
      choice, so it follows the current one, unless she has set a date herself (meta.eddOwn). */
   const OLD_EDDS = ["2027-06-15"];
   const GAME_DAILY_LIMIT_SEC = 20 * 60;
+  const MOVE_DAILY_XP_CAP = 20; // all movement XP together, per day
 
   function todayStr() {
     const d = new Date();
@@ -162,13 +163,55 @@ window.KalaState = (() => {
         completedRituals: [],
         mood: null,
         cupCard: null,
-        cupEarned: 0
+        cupEarned: 0,
+        moves: [],
+        moveXp: 0,
+        cookLogs: 0
       };
     }
-    return state.dailyLogs[key];
+    const log = state.dailyLogs[key];
+    /* A today-log written by an older version has none of these. Fill them on read. */
+    if (!Array.isArray(log.completedRituals)) log.completedRituals = [];
+    if (!Array.isArray(log.moves)) log.moves = [];
+    if (typeof log.cookLogs !== "number" || !isFinite(log.cookLogs) || log.cookLogs < 0) log.cookLogs = 0;
+    if (typeof log.moveXp !== "number" || !isFinite(log.moveXp) || log.moveXp < 0) {
+      /* Movement already logged today by the older version counts toward today's cap */
+      const rituals = window.KALA_CONTENT.moveRituals;
+      const spent = log.completedRituals.reduce((sum, id) => {
+        const r = rituals.find(m => m.id === id);
+        return sum + (r ? r.xp : 0);
+      }, 0);
+      log.moveXp = Math.min(MOVE_DAILY_XP_CAP, spent);
+    }
+    return log;
   }
 
-  /* 4-Stage Puppush Growth from XP (Baby Kitten -> Toddler -> Teen -> Adult Male at 5,000 XP) */
+  /* Movement cap. Every movement award goes through here: free logs, Move rituals,
+     the coach, and the movement steps on Today.
+     movementXpLeft: what can still be earned today.
+     reserveMovementXp: books up to `wanted` against today's cap and returns what was booked. Does not award or save.
+     awardMovement: books, then awards exactly that much (Moonbeams equal XP). Returns the amount given, possibly 0.
+     onBooked(give) lets the caller write the amount onto its own record before the save. */
+  function movementXpLeft() {
+    return Math.max(0, MOVE_DAILY_XP_CAP - getTodayLog().moveXp);
+  }
+
+  function reserveMovementXp(wanted) {
+    const log = getTodayLog();
+    const give = Math.max(0, Math.min(Math.floor(Number(wanted) || 0), MOVE_DAILY_XP_CAP - log.moveXp));
+    log.moveXp += give;
+    return give;
+  }
+
+  function awardMovement(wanted, reasonText, onBooked) {
+    const give = reserveMovementXp(wanted);
+    if (typeof onBooked === "function") onBooked(give); // runs before the save
+    if (give > 0) awardProgress(give, give, reasonText);
+    else save();
+    return give;
+  }
+
+  /* 4-Stage Puppush Growth from XP (Baby Kitten -> Toddler -> Teen -> Adult Male at 6,000 XP) */
   function getPuppushStage() {
     const xp = state.economy.xp || 0;
     const stages = window.KALA_CONTENT.growthStages;
@@ -344,6 +387,7 @@ window.KalaState = (() => {
   return {
     get, save, replaceAll, subscribe, todayStr, getTodayLog,
     getPuppushStage, getLifecycle, awardProgress, logWaterGlass, buyOrEquip,
+    MOVE_DAILY_XP_CAP, movementXpLeft, reserveMovementXp, awardMovement,
     getGameRemainingSec, addGameSeconds,
     getAllHusbandNotes, addCustomHusbandNote, drawSurpriseNote,
     logMood, exportMoodSummaryText

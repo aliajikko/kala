@@ -5,10 +5,10 @@
 
 window.KALA_CONTENT = {
   growthStages: [
-    { id: "kitten", label: "Baby Kitten Puppush", minXp: 0, nextXp: 1200, note: "Tiny, bouncy, and curious — every small rhythm helps him grow!" },
-    { id: "toddler", label: "Toddler Kitten Puppush", minXp: 1200, nextXp: 2900, note: "Fluffy cheeks and playful pounces — he's growing right alongside your baby." },
-    { id: "teen", label: "Teen Cat Puppush", minXp: 2900, nextXp: 5000, note: "His sturdy chest mane and long plume tail are filling out!" },
-    { id: "adult", label: "Adult Male Puppush", minXp: 5000, nextXp: 5000, note: "Full-grown, plush, and watching over you and your Moonlight Garden." }
+    { id: "kitten", label: "Baby Kitten Puppush", minXp: 0, nextXp: 1450, note: "Tiny, bouncy, and curious — every small rhythm helps him grow!" },
+    { id: "toddler", label: "Toddler Kitten Puppush", minXp: 1450, nextXp: 3500, note: "Fluffy cheeks and playful pounces — he's growing right alongside your baby." },
+    { id: "teen", label: "Teen Cat Puppush", minXp: 3500, nextXp: 6000, note: "His sturdy chest mane and long plume tail are filling out!" },
+    { id: "adult", label: "Adult Male Puppush", minXp: 6000, nextXp: 6000, note: "Full-grown, plush, and watching over you and your Moonlight Garden." }
   ],
 
   phases: [
@@ -106,8 +106,8 @@ window.KALA_CONTENT = {
       id: "gym_together",
       title: "Sun / Tue / Thu Gym Together",
       duration: "15–30 min",
-      xp: 10,
-      coins: 10,
+      xp: 12,
+      coins: 12,
       tag: "Together",
       phases: ["p1_early_mid", "p2_late", "p4_rebuild", "p5_strength", "p6_toddler"],
       requiresSixWeekClear: true,
@@ -122,8 +122,8 @@ window.KALA_CONTENT = {
       id: "ocean_swim",
       title: "Ocean Swim Reset",
       duration: "10–20 min",
-      xp: 10,
-      coins: 10,
+      xp: 12,
+      coins: 12,
       tag: "Saltwater",
       phases: ["p1_early_mid", "p2_late", "p4_rebuild", "p5_strength", "p6_toddler"],
       requiresSixWeekClear: true,
@@ -164,11 +164,30 @@ window.KALA_CONTENT = {
 
   /* Maldives / Halal-Friendly Nourish & Kitchen Cards */
   nourishCards: [
-    { id: "choline_eggs", title: "Eggs for Baby's Brain (Choline)", xp: 5, coins: 5, tag: "Brain Fuel", why: "Eggs are one of the easiest, richest natural sources of choline for baby's developing brain — soft-scrambled, boiled, or on warm toast." },
-    { id: "dha_fish", title: "Ocean DHA (Local Fish or Sardines)", xp: 5, coins: 5, tag: "Omega-3", why: "Fatty fish like sardines, salmon, or fresh local reef fish supply DHA for baby's brain and steady mood." },
-    { id: "veggies_first", title: "Veggies First + Steady Energy", xp: 5, coins: 5, tag: "Smooth Energy", why: "Starting a meal with greens, cucumber, or avocado slows glucose spikes so you avoid that heavy post-meal crash." },
-    { id: "cozy_kitchen", title: "Make Something Good in the Kitchen", xp: 5, coins: 5, tag: "Cozy Meal", why: "Enjoying food matters! Try grilled chicken & avocado wraps, spiced lentil soup, beef & veggie rice bowls, or yogurt with fruit and honey." },
+    { id: "choline_eggs", title: "Eggs for Baby's Brain (Choline)", xp: 3, coins: 3, tag: "Brain Fuel", why: "Eggs are one of the easiest, richest natural sources of choline for baby's developing brain — soft-scrambled, boiled, or on warm toast." },
+    { id: "dha_fish", title: "Ocean DHA (Local Fish or Sardines)", xp: 3, coins: 3, tag: "Omega-3", why: "Fatty fish like sardines, salmon, or fresh local reef fish supply DHA for baby's brain and steady mood." },
+    { id: "veggies_first", title: "Veggies First + Steady Energy", xp: 3, coins: 3, tag: "Smooth Energy", why: "Starting a meal with greens, cucumber, or avocado slows glucose spikes so you avoid that heavy post-meal crash." },
+    { id: "cozy_kitchen", title: "Make Something Good in the Kitchen", cooking: true, tag: "Cozy Meal", why: "Enjoying food matters. Try grilled chicken & avocado wraps, spiced lentil soup, beef & veggie rice bowls, or yogurt with fruit and honey." },
     { id: "electrolytes", title: "Hydration + Electrolytes", xp: 3, coins: 3, tag: "Hydration", why: "Even mild dehydration deepens fatigue. Add lemon and a tiny pinch of sea salt or fresh coconut water." }
+  ],
+
+  /* Cooking picker: what she made decides the reward. Paid per meal, three meals a day at most. */
+  cookChoices: [
+    { id: "simple", label: "Put something simple together", xp: 4 },
+    { id: "meal", label: "Cooked a meal", xp: 8 },
+    { id: "big", label: "Cooked a big meal or a batch", xp: 12 }
+  ],
+  cookDailyMax: 3,
+
+  /* Free movement log: any activity, reward by minutes. All movement together is capped per day (see state.js). */
+  moveActivities: ["Dance", "Walk", "Stretch", "Swim", "Yoga", "Something else"],
+  moveMinuteOptions: [
+    { label: "5", minutes: 5, xp: 3 },
+    { label: "10", minutes: 10, xp: 5 },
+    { label: "15", minutes: 15, xp: 7 },
+    { label: "20", minutes: 20, xp: 8 },
+    { label: "30", minutes: 30, xp: 10 },
+    { label: "45+", minutes: 45, xp: 12 }
   ],
 
   /* Gabor Mate-inspired Self-Compassion Deck */

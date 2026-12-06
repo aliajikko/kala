@@ -80,6 +80,7 @@ window.PuppushRig = (() => {
   const sheetCache = {};
   const playState = new WeakMap();
   let lastAction = null;
+  let queuedAction = null;
   const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
   fetch("./assets/puppush-clips/manifest.json")
@@ -158,6 +159,14 @@ window.PuppushRig = (() => {
       if (!st) {
         st = { t0: now, action: null, drawn: "", frame: 0, nextAuto: now + 6000 + Math.random() * 8000, warmed: false };
         playState.set(cv, st);
+        /* A move asked for just before a re-render is handed to the new canvas */
+        if (queuedAction && base === "idle" && now - queuedAction.at < 8000) {
+          st.pending = queuedAction.name;
+          queuedAction = null;
+        }
+      }
+      if (st.pending && !st.action && now > st.t0 + 450) {
+        if (startAction(cv, st, now, st.pending) || now > st.t0 + 5000) st.pending = null;
       }
       const still = reduceMotion.matches;
       if (base === "idle" && !st.warmed && now > st.t0 + 1200) {
@@ -198,6 +207,16 @@ window.PuppushRig = (() => {
     });
   }
   requestAnimationFrame(tick);
+
+  /* Asks the painted Puppush to do a move soon, even if the screen is about to redraw.
+     Used for small celebrations, such as saving a gratitude line. */
+  function queueAction(wanted) {
+    queuedAction = { name: wanted || null, at: performance.now() };
+    document.querySelectorAll("canvas.puppush-clip-canvas").forEach(cv => {
+      const st = playState.get(cv);
+      if (st && !st.action && cv.dataset.pupBase === "idle") st.pending = wanted || "play";
+    });
+  }
 
   /* Plays one movement clip on the painted Puppush inside el. Returns false if there is none to play. */
   function playAction(el, wanted) {
@@ -513,7 +532,7 @@ window.PuppushRig = (() => {
     return chosen;
   }
 
-  return { getScheduleState, renderSVG, triggerAnimation, playAction };
+  return { getScheduleState, renderSVG, triggerAnimation, playAction, queueAction };
 })();
 
 /* Tiny Roaming Puppush Companion — Solid Jet-Black + Multi-Animation Reactions */

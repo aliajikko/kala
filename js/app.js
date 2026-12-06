@@ -13,6 +13,14 @@ window.KalaUI = (() => {
   /* Unsaved gratitude line and theme. Every save re-renders the screen, so the
      draft is held here and put back on each render. */
   let gratDraft = null;
+  /* Whether she opened "Today so far". Kept here so a re-render does not close it. */
+  let todayMoreOpen = false;
+  /* Choices in the open movement sheet: { type, minutes } */
+  let moveDraft = null;
+  /* A coach session that may still pay out: { title, give }. Booked against the movement cap when it finishes. */
+  let pendingCoach = null;
+  /* Today steps that are movement and share the daily movement cap */
+  const MOVE_STEP_IDS = ["walk_5m", "band_shoulders", "gym_together"];
 
   function escapeHtml(v) {
     return String(v == null ? "" : v)
@@ -30,12 +38,12 @@ window.KalaUI = (() => {
     sanctuary: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c-5 0-8-3-8-7 2.5 0 4.5 1 6 3 0-4 2-8 2-11 0 3 2 7 2 11 1.5-2 3.5-3 6-3 0 4-3 7-8 7Z"/><circle cx="12" cy="12" r="1.5" fill="#7E6B96" stroke="none"/></svg>`,
     garden: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11a7 7 0 0 1 14 0v9"/><path d="M3 20h18"/><path d="M12 11v9"/><circle cx="12" cy="7" r="1.4" fill="#E6C280" stroke="none"/></svg>`,
     settings: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
-    water: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4E56" stroke-width="1.7" stroke-linecap="round"><path d="M12 3.5C12 3.5 6 10.5 6 14.5a6 6 0 0 0 12 0C18 10.5 12 3.5 12 3.5Z" fill="#EBF2EC"/></svg>`,
-    leaf: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4E56" stroke-width="1.7" stroke-linecap="round"><path d="M5 19C5 10 11 5 19 5c0 8-5 14-14 14Z" fill="#EBF2EC"/><path d="M5 19l7-7" stroke="#7D9A82"/></svg>`,
-    moon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4E56" stroke-width="1.7"><path d="M18 14.5A7 7 0 0 1 9.5 6a7 7 0 1 0 8.5 8.5Z" fill="#FBF4E4"/></svg>`,
-    wave: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4E56" stroke-width="1.7" stroke-linecap="round"><path d="M3 13c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1 3-1"/><path d="M3 17.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0" stroke="#7E6B96"/></svg>`,
-    brush: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4E56" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 3.5l2 2-9.5 9.5-3 1 1-3 9.5-9.5Z"/><path d="M7 16c-2 0-3 1.5-3 3.5 2.5 0 4.5-1 4.5-3" fill="#EFEBF5"/></svg>`,
-    cup: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4E56" stroke-width="1.7" stroke-linecap="round"><path d="M4 11h12v4a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 15v-4Z" fill="#FBF4E4"/><path d="M16 12h2a2 2 0 0 1 0 4h-2"/></svg>`
+    water: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3.5C12 3.5 6 10.5 6 14.5a6 6 0 0 0 12 0C18 10.5 12 3.5 12 3.5Z" fill="#EBF2EC"/></svg>`,
+    leaf: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 19C5 10 11 5 19 5c0 8-5 14-14 14Z" fill="#EBF2EC"/><path d="M5 19l7-7" stroke="#7D9A82"/></svg>`,
+    moon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 14.5A7 7 0 0 1 9.5 6a7 7 0 1 0 8.5 8.5Z" fill="#FBF4E4"/></svg>`,
+    wave: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 13c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1 3-1"/><path d="M3 17.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0" stroke="#7E6B96"/></svg>`,
+    brush: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 3.5l2 2-9.5 9.5-3 1 1-3 9.5-9.5Z"/><path d="M7 16c-2 0-3 1.5-3 3.5 2.5 0 4.5-1 4.5-3" fill="#EFEBF5"/></svg>`,
+    cup: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 11h12v4a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 15v-4Z" fill="#FBF4E4"/><path d="M16 12h2a2 2 0 0 1 0 4h-2"/></svg>`
   };
 
   function init() {
@@ -51,6 +59,12 @@ window.KalaUI = (() => {
       window.PuppushRoamer.renderSprite();
     });
     window.addEventListener("kala:ritual-complete", e => {
+      /* The guided coach awards by itself (games-sanctuary.js). Book what it gave against the movement cap. */
+      if (pendingCoach && e.detail && e.detail.reasonText === pendingCoach.title) {
+        const done = pendingCoach;
+        pendingCoach = null;
+        if (done.give > 0) { window.KalaState.reserveMovementXp(done.give); window.KalaState.save(); }
+      }
       if (e.detail?.evolved) {
         const stg = window.KalaState.getPuppushStage();
         showToast(`Puppush grew into ${stg.label}!`, 4500);
@@ -119,6 +133,66 @@ window.KalaUI = (() => {
     return "Good Evening";
   }
 
+  /* Sky for the Today header. Same hour boundaries as getGreeting, plus night for the
+     hours Puppush sleeps (23:00 to 06:00). */
+  function getSkyPhase() {
+    const h = new Date().getHours();
+    if (h >= 23 || h < 6) return "night";
+    if (h < 12) return "dawn";
+    if (h < 17) return "day";
+    return "dusk";
+  }
+
+  /* Meals logged today. A today-log from the older version may hold "cozy_kitchen"
+     in completedRituals, which counts as one meal. */
+  function cookCount(log) {
+    if (!log) return 0;
+    const n = Number(log.cookLogs) || 0;
+    const legacy = Array.isArray(log.completedRituals) && log.completedRituals.includes("cozy_kitchen") ? 1 : 0;
+    return n + legacy;
+  }
+
+  function movementCount(log) {
+    if (!log) return 0;
+    const rituals = Array.isArray(log.completedRituals)
+      ? log.completedRituals.filter(id => window.KALA_CONTENT.moveRituals.some(m => m.id === id)).length
+      : 0;
+    return rituals + (Array.isArray(log.moves) ? log.moves.length : 0);
+  }
+
+  function movementToast(give, wanted) {
+    if (give <= 0) return "Logged. That is a full day of movement, so no more points today.";
+    if (give < wanted) return `Logged · +${give} XP. That is a full day of movement.`;
+    return `Logged · +${give} XP`;
+  }
+
+  /* Water and vitamin: one code path each, shared by every button that logs them */
+  function logWaterQuick() {
+    const res = window.KalaState.logWaterGlass();
+    window.KalaAudio.waterPlink();
+    showToast(res.bonus ? "2000 ml reached · +1 XP and a +5 XP bonus" : `${res.ml} ml today · +1 XP`);
+  }
+
+  function logVitaminQuick() {
+    const log = window.KalaState.getTodayLog();
+    if (!log.vitaminTaken) {
+      log.vitaminTaken = true;
+      window.KalaState.awardProgress(2, 2, "Daily Vitamin");
+      window.KalaAudio.chime();
+      showToast("Daily vitamin logged · +2 XP");
+    } else showToast("Already logged today");
+  }
+
+  /* The guided coach awards ritual.xp itself, so it is handed a copy that carries only
+     what today's movement cap still allows. */
+  function openCoach(r) {
+    const log = window.KalaState.getTodayLog();
+    const done = log.completedRituals.includes(r.id);
+    const give = done ? 0 : Math.min(r.xp, window.KalaState.movementXpLeft());
+    pendingCoach = done ? null : { title: r.title, give };
+    window.KalaExperiences.openExerciseCoach({ ...r, xp: give, coins: give });
+  }
+
   function getNextStepsForTide(tide, phaseId) {
     const isGymDay = window.KalaState.get().settings.gymDays.includes(new Date().getDay());
     const canGym = phaseId !== "p3_fourth_tri";
@@ -133,13 +207,13 @@ window.KalaUI = (() => {
 
     const list = [];
     if (isGymDay && canGym) {
-      list.push({ id: "gym_together", title: "Tag Along to the Gym Together", xp: 10, coins: 10, why: "Going together removes the friction of starting — even a 15-min walk and light bands is a full win!" });
+      list.push({ id: "gym_together", title: "Tag Along to the Gym Together", xp: 12, coins: 12, why: "Going together removes the friction of starting. Even a 15-min walk and light bands is a full win." });
     }
     list.push(
       { id: "walk_5m", title: "5-Min Post-Meal or Sunset Walk", xp: 5, coins: 5, why: "Smooths blood sugar dips and lifts heavy afternoon fatigue." },
       { id: "band_shoulders", title: "6-Min Band Shoulder & Posture Coach", xp: 5, coins: 5, why: "Unwinds rounded couch shoulders and strengthens your upper back for baby.", action: "coach_bands" },
       { id: "daily_sweep", title: "5-Min Daily Sweep (One Tiny Corner)", xp: 5, coins: 5, why: "Stop when 5 minutes are up — no need to finish the whole house." },
-      { id: "cozy_kitchen", title: "Make Something Good in the Kitchen", xp: 5, coins: 5, why: "Nourishing, enjoyable food — eggs, local fish, veggies-first, or a cozy bowl." }
+      { id: "cozy_kitchen", title: "Make Something Good in the Kitchen", action: "cook", why: "Nourishing, enjoyable food. Eggs, local fish, veggies first, or a cozy bowl." }
     );
     return list;
   }
@@ -153,7 +227,10 @@ window.KalaUI = (() => {
     const tide = log.tide || "steady";
     const steps = getNextStepsForTide(tide, lc.phaseId);
     const step = steps[nextStepIndex % steps.length];
-    const doneAlready = log.completedRituals.includes(step.id);
+    const isMoveStep = MOVE_STEP_IDS.includes(step.id);
+    const doneAlready = step.action === "cook" ? cookCount(log) >= 1 : log.completedRituals.includes(step.id);
+    const moveLeft = window.KalaState.movementXpLeft();
+    const stepXp = isMoveStep ? Math.min(step.xp, moveLeft) : step.xp;
 
     const sched = window.PuppushRig.getScheduleState();
     const pupMood = sched.sleeping ? "sleep" : (tide === "low" ? "sleep" : (tide === "high" ? "star" : "awake"));
@@ -167,8 +244,8 @@ window.KalaUI = (() => {
 
     const waterMl = log.waterGlasses * 250;
     const waterPct = Math.min(100, Math.round((waterMl / 2000) * 100));
-    const moveDoneCount = log.completedRituals.filter(id => window.KALA_CONTENT.moveRituals.some(m => m.id === id)).length;
-    const nourishDoneCount = log.completedRituals.filter(id => window.KALA_CONTENT.nourishCards.some(n => n.id === id)).length;
+    const moveDoneCount = movementCount(log);
+    const nourishDoneCount = log.completedRituals.filter(id => id !== "cozy_kitchen" && window.KALA_CONTENT.nourishCards.some(n => n.id === id)).length + cookCount(log);
     const moodLabels = { calm: "Calm", tender: "Tender", heavy: "Heavy", stormy: "Stormy" };
     const moodText = log.mood ? moodLabels[log.mood] : "Not checked in";
 
@@ -178,13 +255,22 @@ window.KalaUI = (() => {
       const d = new Date(); d.setDate(d.getDate() - (6 - i));
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       const dLog = st.dailyLogs[key];
-      const dotCls = dLog?.mood ? `mood-${dLog.mood}` : (dLog && (dLog.waterGlasses > 0 || dLog.completedRituals?.length > 0)) ? "active" : "";
+      const dActive = dLog && (dLog.waterGlasses > 0 || dLog.completedRituals?.length > 0 || dLog.moves?.length > 0 || (Number(dLog.cookLogs) || 0) > 0);
+      const dotCls = dLog?.mood ? `mood-${dLog.mood}` : dActive ? "active" : "";
       return `<div class="week-dot-col"><div class="week-dot ${dotCls}"></div><span>${dayNames[d.getDay()]}</span></div>`;
     }).join("");
 
-    el.innerHTML = `
-      <h1 class="hero-greeting">${getGreeting()}</h1>
-      <p class="subtitle">${lc.phase.label} · ${lc.isPostpartum ? lc.badge : `${lc.daysLeft} days to go`}</p>
+    /* Three holders. The gratitude holder is left alone while she is typing in it,
+       so a re-render never takes the keyboard away. */
+    if (!document.getElementById("today-above")) {
+      el.innerHTML = `<div id="today-above"></div><div id="today-grat" class="card card-sage today-grat"></div><div id="today-below"></div>`;
+    }
+
+    document.getElementById("today-above").innerHTML = `
+      <div class="today-sky" data-sky="${getSkyPhase()}">
+        <h1 class="hero-greeting">${getGreeting()}</h1>
+        <p class="subtitle">${lc.phase.label} · ${lc.isPostpartum ? lc.badge : `${lc.daysLeft} days to go`}</p>
+      </div>
 
       <div class="puppush-stage" id="today-pup-stage">
         <div class="puppush-hero-wrap" id="today-pup-wrap">
@@ -198,82 +284,106 @@ window.KalaUI = (() => {
           </div>
           <div class="xp-track"><div class="xp-fill" style="width:${pupStage.pct}%;"></div></div>
         </div>
-      </div>
+      </div>`;
 
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span style="font-family:var(--font-serif);font-size:17px;color:var(--ink-primary);">How You're Doing Today</span>
-          <span class="badge badge-violet">${moodText}</span>
-        </div>
-        <div class="dash-grid">
-          <div class="dash-cell">
-            <div class="dash-label">Hydration</div>
-            <div class="dash-val">${waterMl} / 2000 ml</div>
-            <div class="dash-bar"><div class="dash-bar-fill" style="width:${waterPct}%;"></div></div>
-          </div>
-          <div class="dash-cell">
-            <div class="dash-label">Movement</div>
-            <div class="dash-val">${moveDoneCount} session${moveDoneCount === 1 ? "" : "s"}</div>
-            <div class="dash-bar"><div class="dash-bar-fill" style="width:${Math.min(100, moveDoneCount * 50)}%;"></div></div>
-          </div>
-          <div class="dash-cell">
-            <div class="dash-label">Nourish & Vitamin</div>
-            <div class="dash-val">${log.vitaminTaken ? "Vitamin ✓" : "Vitamin pending"} · ${nourishDoneCount} fuel</div>
-          </div>
-          <div class="dash-cell" id="dash-nest-cell" style="cursor:pointer;">
-            <div class="dash-label">Next Nest Corner</div>
-            <div class="dash-val" style="font-size:12.5px;font-weight:600;line-height:1.3;">${(() => {
-              const nextNest = st.nest.steps.find(s => !s.done);
-              return nextNest ? `${nextNest.zone}` : "All cozy for now";
-            })()}</div>
-          </div>
-        </div>
-        <div style="font-size:11.5px;color:var(--ink-muted);font-weight:600;">Last 7 Days Rhythm</div>
-        <div class="week-dots">${weekDots}</div>
-      </div>
+    renderTodayGratitude();
 
-      <div class="tide-row">
-        <button class="tide-btn ${tide === "low" ? "active" : ""}" data-tide="low">Low Tide<span class="tide-sub">Rest & Soft</span></button>
-        <button class="tide-btn ${tide === "steady" ? "active" : ""}" data-tide="steady">Steady<span class="tide-sub">Gentle Pace</span></button>
-        <button class="tide-btn ${tide === "high" ? "active" : ""}" data-tide="high">High Tide<span class="tide-sub">Bright Flow</span></button>
-      </div>
+    const stepBtnLabel = step.action === "breathe" ? "Start 60-Sec Breathe"
+      : step.action === "coach_bands" ? "Open Guided Coach"
+      : step.action === "cook" ? "Log a meal"
+      : stepXp > 0 ? `Mark Done · +${stepXp} XP` : "Mark Done";
 
-      <div class="card card-terracotta">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span class="badge badge-terracotta">Next Little Step</span>
-          <button class="btn btn-ghost btn-sm" id="swap-step-btn" style="padding:4px 10px;font-size:12px;">Swap</button>
+    document.getElementById("today-below").innerHTML = `
+      <div class="today-block">
+        <div class="tide-row">
+          <button class="tide-btn ${tide === "low" ? "active" : ""}" data-tide="low">Low Tide<span class="tide-sub">Rest & Soft</span></button>
+          <button class="tide-btn ${tide === "steady" ? "active" : ""}" data-tide="steady">Steady<span class="tide-sub">Gentle Pace</span></button>
+          <button class="tide-btn ${tide === "high" ? "active" : ""}" data-tide="high">High Tide<span class="tide-sub">Bright Flow</span></button>
         </div>
-        <div style="font-weight:600;font-size:16px;color:var(--ink-primary);">${step.title}</div>
-        <div class="why-note">${step.why}</div>
-        <div style="margin-top:12px;">
-          ${doneAlready
-            ? `<div class="badge badge-sage" style="width:100%;justify-content:center;padding:10px;">Done for now — Puppush is proud of you</div>`
-            : `<button class="btn btn-primary" id="complete-step-btn">${step.action === "breathe" ? "Start 60-Sec Breathe" : step.action === "coach_bands" ? "Open Guided Coach" : `Mark Done · +${step.xp} XP`}</button>`
-          }
+
+        <div class="card card-terracotta">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="badge badge-terracotta">Next Little Step</span>
+            <button class="btn btn-ghost btn-sm" id="swap-step-btn" style="padding:4px 10px;font-size:12px;">Swap</button>
+          </div>
+          <div style="font-weight:600;font-size:16px;color:var(--ink-primary);">${step.title}</div>
+          <div class="why-note">${step.why}</div>
+          <div style="margin-top:12px;">
+            ${doneAlready
+              ? `<div class="badge badge-sage" style="width:100%;justify-content:center;padding:10px;">Done for now. Puppush is proud of you</div>`
+              : `<button class="btn btn-primary" id="complete-step-btn">${stepBtnLabel}</button>`
+            }
+          </div>
         </div>
       </div>
 
-      <div class="quick-grid">
+      <div class="quick-grid quick-grid-3 today-block">
         <button class="quick-tile" id="quick-water">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="quick-tile-top">
             ${ICONS.water}
             <span class="badge badge-gold">+1 XP</span>
           </div>
-          <div class="quick-tile-title">Moon Water</div>
-          <div class="quick-tile-meta">${log.waterGlasses}/8 · ${waterMl} ml ${log.waterBonusClaimed ? "(+5 bonus!)" : ""}</div>
+          <div class="quick-tile-title">Water</div>
+          <div class="quick-tile-meta">${log.waterGlasses} of 8 glasses</div>
         </button>
 
         <button class="quick-tile" id="quick-vitamin">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="quick-tile-top">
             ${ICONS.leaf}
             <span class="badge ${log.vitaminTaken ? "badge-sage" : "badge-gold"}">${log.vitaminTaken ? "Taken" : "+2 XP"}</span>
           </div>
-          <div class="quick-tile-title">Daily Vitamin</div>
-          <div class="quick-tile-meta">${log.vitaminTaken ? "Lovely rhythm!" : "Tap when taken"}</div>
+          <div class="quick-tile-title">Vitamin</div>
+          <div class="quick-tile-meta">${log.vitaminTaken ? "Done today" : "Tap when taken"}</div>
+        </button>
+
+        <button class="quick-tile" id="quick-move">
+          <div class="quick-tile-top">
+            ${ICONS.wave}
+            ${moveDoneCount ? `<span class="badge badge-sage">${moveDoneCount} today</span>` : ""}
+          </div>
+          <div class="quick-tile-title">Log movement</div>
+          <div class="quick-tile-meta">Any kind counts</div>
         </button>
       </div>
 
-      <button class="btn btn-violet" id="today-breathe-btn">Breathe with Puppush · 60-Sec Calm Reset</button>`;
+      <details class="today-more" id="today-more" ${todayMoreOpen ? "open" : ""}>
+        <summary>Today so far</summary>
+        <div class="today-more-body">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span style="font-family:var(--font-serif);font-size:17px;color:var(--ink-primary);">How You're Doing Today</span>
+              <span class="badge badge-violet">${moodText}</span>
+            </div>
+            <div class="dash-grid">
+              <div class="dash-cell">
+                <div class="dash-label">Hydration</div>
+                <div class="dash-val">${waterMl} / 2000 ml</div>
+                <div class="dash-bar"><div class="dash-bar-fill" style="width:${waterPct}%;"></div></div>
+              </div>
+              <div class="dash-cell">
+                <div class="dash-label">Movement</div>
+                <div class="dash-val">${moveDoneCount} session${moveDoneCount === 1 ? "" : "s"}</div>
+                <div class="dash-bar"><div class="dash-bar-fill" style="width:${Math.min(100, moveDoneCount * 50)}%;"></div></div>
+              </div>
+              <div class="dash-cell">
+                <div class="dash-label">Nourish & Vitamin</div>
+                <div class="dash-val">${log.vitaminTaken ? "Vitamin taken" : "Vitamin pending"} · ${nourishDoneCount} fuel</div>
+              </div>
+              <div class="dash-cell" id="dash-nest-cell" style="cursor:pointer;">
+                <div class="dash-label">Next Nest Corner</div>
+                <div class="dash-val" style="font-size:12.5px;font-weight:600;line-height:1.3;">${(() => {
+                  const nextNest = st.nest.steps.find(s => !s.done);
+                  return nextNest ? `${nextNest.zone}` : "All cozy for now";
+                })()}</div>
+              </div>
+            </div>
+            <div style="font-size:11.5px;color:var(--ink-muted);font-weight:600;">Last 7 Days Rhythm</div>
+            <div class="week-dots">${weekDots}</div>
+          </div>
+
+          <button class="btn btn-violet" id="today-breathe-btn">Breathe with Puppush · 60-Sec Calm Reset</button>
+        </div>
+      </details>`;
 
     el.querySelectorAll(".tide-btn").forEach(btn => {
       btn.onclick = () => { log.tide = btn.dataset.tide; nextStepIndex = 0; window.KalaState.save(); window.KalaAudio.waterPlink(); };
@@ -292,12 +402,21 @@ window.KalaUI = (() => {
     if (completeBtn) {
       completeBtn.onclick = () => {
         if (step.action === "breathe") { window.KalaExperiences.openBreatheModal(); return; }
+        if (step.action === "cook") { openCookModal(); return; }
         if (step.action === "coach_bands") {
           const r = window.KALA_CONTENT.moveRituals.find(x => x.id === "band_shoulders");
-          if (r) window.KalaExperiences.openExerciseCoach(r);
+          if (r) openCoach(r);
           return;
         }
+        if (log.completedRituals.includes(step.id)) return;
         log.completedRituals.push(step.id);
+        if (isMoveStep) {
+          const give = window.KalaState.awardMovement(step.xp, "Movement");
+          window.KalaAudio.chime();
+          window.PuppushRig.triggerAnimation(document.getElementById("today-pup-wrap"), "hop");
+          showToast(give === step.xp ? `That's enough for right now · +${give} XP` : movementToast(give, step.xp), give > 0 ? 3000 : 4200);
+          return;
+        }
         window.KalaState.awardProgress(step.xp, step.coins, step.title);
         window.KalaAudio.chime();
         window.PuppushRig.triggerAnimation(document.getElementById("today-pup-wrap"), "hop");
@@ -305,25 +424,206 @@ window.KalaUI = (() => {
       };
     }
 
-    document.getElementById("quick-water").onclick = () => {
-      const res = window.KalaState.logWaterGlass();
-      window.KalaAudio.waterPlink();
-      showToast(res.bonus ? `2000 ml reached! +1 XP & +5 XP bonus!` : `${res.ml} ml today · +1 XP`);
-    };
+    document.getElementById("quick-water").onclick = logWaterQuick;
+    document.getElementById("quick-vitamin").onclick = logVitaminQuick;
+    document.getElementById("quick-move").onclick = openMoveModal;
 
-    document.getElementById("quick-vitamin").onclick = () => {
-      if (!log.vitaminTaken) {
-        log.vitaminTaken = true;
-        window.KalaState.awardProgress(2, 2, "Daily Vitamin");
-        window.KalaAudio.chime();
-        showToast("Daily vitamin logged · +2 XP");
-      } else showToast("Already logged today");
-    };
+    const more = document.getElementById("today-more");
+    more.addEventListener("toggle", () => { todayMoreOpen = more.open; });
 
     const dashNest = document.getElementById("dash-nest-cell");
     if (dashNest) dashNest.onclick = () => { gardenSubtab = "nest"; switchTab("garden"); };
 
     document.getElementById("today-breathe-btn").onclick = () => window.KalaExperiences.openBreatheModal();
+  }
+
+  /* The one editable gratitude line. Typing and chip taps only touch the draft, never save.
+     While the input has focus this card is not rebuilt, so her text, caret and keyboard stay put. */
+  function renderTodayGratitude() {
+    const host = document.getElementById("today-grat");
+    if (!host) return;
+    const st = window.KalaState.get();
+    const today = window.KalaState.todayStr();
+    if (!Array.isArray(st.gratitude)) st.gratitude = [];
+    const gratEntry = st.gratitude.find(g => g && g.date === today) || null;
+    const fresh = !gratDraft || gratDraft.date !== today;
+    if (fresh) {
+      gratDraft = { date: today, text: gratEntry ? String(gratEntry.text || "") : "", theme: gratEntry ? gratEntry.theme : null };
+    }
+
+    const prev = host.querySelector("#grat-input");
+    const hadFocus = Boolean(prev) && document.activeElement === prev;
+    if (hadFocus && !fresh) {
+      const note = host.querySelector("#grat-saved-note");
+      if (note) note.hidden = !gratEntry;
+      return;
+    }
+    const selStart = hadFocus ? prev.selectionStart : null;
+    const selEnd = hadFocus ? prev.selectionEnd : null;
+
+    host.innerHTML = `
+      <label class="grat-title" for="grat-input">One thing I am grateful for today</label>
+      <div class="grat-line">
+        <input type="text" id="grat-input" class="input-field" maxlength="140" placeholder="Today I am grateful for" autocomplete="off">
+        <button class="btn btn-sage btn-sm" id="grat-save-btn">Save</button>
+      </div>
+      <div class="grat-chips" role="group" aria-label="What it is about">
+        ${window.KALA_CONTENT.gratitudeThemes.map(t => `<button type="button" class="grat-chip ${gratDraft.theme === t.id ? "selected" : ""}" data-theme-id="${t.id}" aria-pressed="${gratDraft.theme === t.id ? "true" : "false"}">${escapeHtml(t.label)}</button>`).join("")}
+      </div>
+      <div class="grat-saved-note" id="grat-saved-note" ${gratEntry ? "" : "hidden"}>Saved for today. You can change it any time today.</div>`;
+
+    const gratInput = host.querySelector("#grat-input");
+    const saveBtn = host.querySelector("#grat-save-btn");
+    gratInput.value = gratDraft.text;
+    if (hadFocus) {
+      gratInput.focus({ preventScroll: true });
+      try { gratInput.setSelectionRange(Math.min(selStart, gratInput.value.length), Math.min(selEnd, gratInput.value.length)); } catch {}
+    }
+    gratInput.oninput = () => { if (gratDraft) gratDraft.text = gratInput.value; };
+    host.querySelectorAll(".grat-chip").forEach(chip => {
+      chip.onclick = () => {
+        if (!gratDraft) return;
+        gratDraft.theme = chip.dataset.themeId;
+        host.querySelectorAll(".grat-chip").forEach(c => {
+          const on = c === chip;
+          c.classList.toggle("selected", on);
+          c.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      };
+    });
+    gratInput.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); saveBtn.click(); } };
+    saveBtn.onclick = () => {
+      const state = window.KalaState.get();
+      if (!Array.isArray(state.gratitude)) state.gratitude = [];
+      const text = gratInput.value.trim().slice(0, 140);
+      if (!text) { showToast("Write one small thing first"); gratInput.focus(); return; }
+      const theme = gratDraft ? gratDraft.theme : null;
+      const validTheme = window.KALA_CONTENT.gratitudeThemes.some(t => t.id === theme);
+      if (!validTheme) { showToast("Pick what it is about"); return; }
+      const day = window.KalaState.todayStr();
+      const existing = state.gratitude.find(g => g && g.date === day);
+      gratDraft = { date: day, text, theme };
+      window.KalaAudio.waterPlink();
+      if (existing) {
+        existing.text = text;
+        existing.theme = theme;
+        window.KalaState.save();
+        showToast("Updated in your keepsake");
+      } else {
+        state.gratitude.unshift({ date: day, text, theme });
+        window.KalaState.awardProgress(3, 3, "Gratitude");
+        showToast("Kept in your keepsake · +3 XP");
+        if (window.PuppushRig && window.PuppushRig.queueAction) window.PuppushRig.queueAction("play");
+      }
+    };
+  }
+
+  /* Cooking picker. Opened from the Nourish card and from the Today step. Pays per meal,
+     for at most cookDailyMax meals a day. */
+  function openCookModal() {
+    const sheet = document.getElementById("modal-sheet");
+    const max = window.KALA_CONTENT.cookDailyMax;
+    if (cookCount(window.KalaState.getTodayLog()) >= max) { showToast("Cooked today"); return; }
+
+    sheet.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);">What did you make</h2>
+        <button class="btn btn-ghost btn-sm" id="cook-close-btn">Close</button>
+      </div>
+      <p class="sheet-helper">Pick the one that fits. Cooking counts, however simple.</p>
+      <div class="choice-list">
+        ${window.KALA_CONTENT.cookChoices.map(c => `
+          <button type="button" class="choice-btn" data-cook-id="${c.id}">
+            <span>${escapeHtml(c.label)}</span>
+            <span class="badge badge-gold">+${c.xp} XP</span>
+          </button>`).join("")}
+      </div>`;
+
+    document.getElementById("cook-close-btn").onclick = closeModal;
+    sheet.querySelectorAll(".choice-btn").forEach(btn => {
+      btn.onclick = () => {
+        const choice = window.KALA_CONTENT.cookChoices.find(c => c.id === btn.dataset.cookId);
+        const log = window.KalaState.getTodayLog();
+        closeModal();
+        if (!choice || cookCount(log) >= max) return;
+        log.cookLogs += 1;
+        window.KalaState.awardProgress(choice.xp, choice.xp, "Cooking");
+        window.KalaAudio.chime();
+        showToast(`Lovely. That counts · +${choice.xp} XP`);
+      };
+    });
+    sheet.scrollTop = 0;
+    document.getElementById("modal-backdrop").classList.add("open");
+  }
+
+  /* Log any movement. Opened from the Move screen and from Today. */
+  function moveMinutesLabel(minutes) {
+    const opt = window.KALA_CONTENT.moveMinuteOptions.find(o => o.minutes === Number(minutes));
+    return `${opt ? opt.label : Number(minutes) || 0} min`;
+  }
+
+  function openMoveModal() {
+    const sheet = document.getElementById("modal-sheet");
+    const OTHER = "Something else";
+    moveDraft = { type: null, minutes: null };
+
+    sheet.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);">What did you do</h2>
+        <button class="btn btn-ghost btn-sm" id="move-close-btn">Close</button>
+      </div>
+      <p class="sheet-helper">Five minutes counts. Go at the pace that feels good today.</p>
+      <div class="sheet-label" id="move-act-label">Activity</div>
+      <div class="grat-chips" role="group" aria-labelledby="move-act-label">
+        ${window.KALA_CONTENT.moveActivities.map(a => `<button type="button" class="grat-chip move-act-chip" data-act="${escapeHtml(a)}" aria-pressed="false">${escapeHtml(a)}</button>`).join("")}
+      </div>
+      <input type="text" id="move-other-input" class="input-field" maxlength="30" placeholder="What was it" autocomplete="off" aria-label="What was it" hidden style="margin-top:10px;">
+      <div class="sheet-label" id="move-min-label">Minutes</div>
+      <div class="grat-chips" role="group" aria-labelledby="move-min-label">
+        ${window.KALA_CONTENT.moveMinuteOptions.map(o => `<button type="button" class="grat-chip move-min-chip" data-min="${o.minutes}" aria-pressed="false">${escapeHtml(o.label)}</button>`).join("")}
+      </div>
+      <button class="btn btn-primary" id="move-log-it-btn" style="margin-top:16px;">Log it</button>`;
+
+    const otherInput = document.getElementById("move-other-input");
+    const pick = (selector, chip) => {
+      sheet.querySelectorAll(selector).forEach(c => {
+        const on = c === chip;
+        c.classList.toggle("selected", on);
+        c.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    };
+    sheet.querySelectorAll(".move-act-chip").forEach(chip => {
+      chip.onclick = () => {
+        moveDraft.type = chip.dataset.act;
+        pick(".move-act-chip", chip);
+        otherInput.hidden = moveDraft.type !== OTHER;
+        if (!otherInput.hidden) otherInput.focus();
+      };
+    });
+    sheet.querySelectorAll(".move-min-chip").forEach(chip => {
+      chip.onclick = () => { moveDraft.minutes = Number(chip.dataset.min); pick(".move-min-chip", chip); };
+    });
+    document.getElementById("move-close-btn").onclick = closeModal;
+    document.getElementById("move-log-it-btn").onclick = () => {
+      if (!moveDraft || !moveDraft.type) { showToast("Pick what you did first"); return; }
+      const opt = window.KALA_CONTENT.moveMinuteOptions.find(o => o.minutes === moveDraft.minutes);
+      if (!opt) { showToast("Pick how many minutes"); return; }
+      let type = moveDraft.type;
+      if (type === OTHER) {
+        const custom = otherInput.value.trim().slice(0, 30);
+        if (custom) type = custom;
+      }
+      const log = window.KalaState.getTodayLog();
+      const entry = { type, minutes: opt.minutes, xp: 0 };
+      log.moves.push(entry);
+      moveDraft = null;
+      closeModal();
+      const give = window.KalaState.awardMovement(opt.xp, "Movement", g => { entry.xp = g; });
+      if (give > 0) window.KalaAudio.chime(); else window.KalaAudio.waterPlink();
+      showToast(movementToast(give, opt.xp), give > 0 ? 3000 : 4200);
+    };
+    sheet.scrollTop = 0;
+    document.getElementById("modal-backdrop").classList.add("open");
   }
 
   function renderMove() {
@@ -334,11 +634,22 @@ window.KalaUI = (() => {
     const isGymDay = st.settings.gymDays.includes(new Date().getDay());
 
     const rituals = window.KALA_CONTENT.moveRituals.filter(r => r.phases.includes(lc.phaseId));
+    const moveLeft = window.KalaState.movementXpLeft();
     const needsClearance = lc.phaseId === "p4_rebuild" && !st.profile.sixWeekCleared;
 
     el.innerHTML = `
       <h1 class="hero-greeting">Move Softly</h1>
       <p class="subtitle">${lc.phase.gymNote}</p>
+
+      <div class="card card-sage move-log-card">
+        <button class="btn btn-primary" id="move-log-btn">Log movement</button>
+        <p class="sheet-helper" style="margin:10px 0 0;">Five minutes counts. Go at the pace that feels good today.</p>
+        ${log.moves.length ? `
+          <div class="move-log-list">
+            <div class="sheet-label" style="margin-top:12px;">Logged today</div>
+            ${log.moves.map(m => `<div class="move-log-row"><span>${escapeHtml(m && m.type)}</span><span>${escapeHtml(moveMinutesLabel(m && m.minutes))}</span></div>`).join("")}
+          </div>` : ""}
+      </div>
 
       ${needsClearance ? `
         <div class="card card-violet">
@@ -357,11 +668,12 @@ window.KalaUI = (() => {
       ${rituals.map(r => {
         const locked = needsClearance && r.requiresSixWeekClear;
         const done = log.completedRituals.includes(r.id);
+        const xpNow = Math.min(r.xp, moveLeft);
         return `
           <div class="card card-sage">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <span class="badge badge-sage">${r.tag} · ${r.duration}</span>
-              <span class="badge badge-gold">+${r.xp} XP</span>
+              <span class="badge badge-gold">${done ? "Done" : xpNow > 0 ? `+${xpNow} XP` : "For you"}</span>
             </div>
             <div style="font-weight:600;font-size:16px;color:var(--ink-primary);margin-top:7px;">${r.title}</div>
             <div class="why-note"><strong>Why this helps:</strong> ${r.why}</div>
@@ -372,7 +684,7 @@ window.KalaUI = (() => {
                   <button class="btn btn-primary btn-sm coach-open-btn" data-id="${r.id}" style="width:auto;flex:1;">Preview Poses & Coach</button>
                   ${done
                     ? `<span class="badge badge-sage" style="padding:8px 12px;">Done today</span>`
-                    : `<button class="btn btn-ghost btn-sm move-done-btn" data-id="${r.id}" data-xp="${r.xp}" data-coins="${r.coins}">Quick Log</button>`
+                    : `<button class="btn btn-ghost btn-sm move-done-btn" data-id="${r.id}" data-xp="${r.xp}">Quick Log</button>`
                   }`
               }
             </div>
@@ -385,18 +697,20 @@ window.KalaUI = (() => {
     el.querySelectorAll(".coach-open-btn").forEach(btn => {
       btn.onclick = () => {
         const r = window.KALA_CONTENT.moveRituals.find(x => x.id === btn.dataset.id);
-        if (r) window.KalaExperiences.openExerciseCoach(r);
+        if (r) openCoach(r);
       };
     });
 
+    document.getElementById("move-log-btn").onclick = openMoveModal;
+
     el.querySelectorAll(".move-done-btn").forEach(btn => {
       btn.onclick = () => {
-        const id = btn.dataset.id, xp = Number(btn.dataset.xp), coins = Number(btn.dataset.coins);
+        const id = btn.dataset.id, xp = Number(btn.dataset.xp);
         if (!log.completedRituals.includes(id)) {
           log.completedRituals.push(id);
-          window.KalaState.awardProgress(xp, coins, "Movement");
+          const give = window.KalaState.awardMovement(xp, "Movement");
           window.KalaAudio.chime();
-          showToast(`Lovely movement! +${xp} XP`);
+          showToast(give === xp ? `Lovely movement · +${give} XP` : movementToast(give, xp), give > 0 ? 3000 : 4200);
         }
       };
     });
@@ -423,6 +737,22 @@ window.KalaUI = (() => {
 
       <h2 class="section-title">Gentle Fuel Ideas</h2>
       ${window.KALA_CONTENT.nourishCards.map(c => {
+        if (c.cooking) {
+          const cooked = cookCount(log);
+          return `
+          <div class="card card-gold">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="badge badge-gold">${c.tag}</span>
+              <span class="badge badge-sage">+4 to +12 XP</span>
+            </div>
+            <div style="font-weight:600;font-size:15.5px;color:var(--ink-primary);margin-top:6px;">${c.title}</div>
+            <p style="font-size:13.2px;color:var(--ink-muted);margin:6px 0 10px;">${c.why}</p>
+            ${cooked >= window.KALA_CONTENT.cookDailyMax
+              ? `<span class="badge badge-sage">Cooked today</span>`
+              : `<button class="btn btn-ghost btn-sm" id="nourish-cook-btn">Log a meal</button>`
+            }
+          </div>`;
+        }
         const done = log.completedRituals.includes(c.id);
         return `
           <div class="card card-gold">
@@ -439,11 +769,9 @@ window.KalaUI = (() => {
           </div>`;
       }).join("")}`;
 
-    document.getElementById("nourish-water-btn").onclick = () => {
-      const res = window.KalaState.logWaterGlass();
-      window.KalaAudio.waterPlink();
-      showToast(res.bonus ? "2000 ml reached! +1 XP & +5 XP bonus!" : `${res.ml} ml today · +1 XP`);
-    };
+    document.getElementById("nourish-water-btn").onclick = logWaterQuick;
+    const cookBtn = document.getElementById("nourish-cook-btn");
+    if (cookBtn) cookBtn.onclick = openCookModal;
 
     el.querySelectorAll(".nourish-done-btn").forEach(btn => {
       btn.onclick = () => {
@@ -468,9 +796,6 @@ window.KalaUI = (() => {
     const today = window.KalaState.todayStr();
     if (!Array.isArray(st.gratitude)) st.gratitude = [];
     const gratEntry = st.gratitude.find(g => g && g.date === today) || null;
-    if (!gratDraft || gratDraft.date !== today) {
-      gratDraft = { date: today, text: gratEntry ? String(gratEntry.text || "") : "", theme: gratEntry ? gratEntry.theme : null };
-    }
     const cupLeft = (log.cupEarned || 0) < 3;
 
     el.innerHTML = `
@@ -500,16 +825,13 @@ window.KalaUI = (() => {
       </div>
 
       <div class="card card-sage" id="gratitude-card">
-        <div class="grat-title">One thing I am grateful for today</div>
-        <input type="text" id="grat-input" class="input-field" maxlength="140" placeholder="Today I am grateful for" autocomplete="off">
-        <div class="grat-chips" role="group" aria-label="What it is about">
-          ${window.KALA_CONTENT.gratitudeThemes.map(t => `<button type="button" class="grat-chip ${gratDraft.theme === t.id ? "selected" : ""}" data-theme-id="${t.id}" aria-pressed="${gratDraft.theme === t.id ? "true" : "false"}">${escapeHtml(t.label)}</button>`).join("")}
-        </div>
-        <div class="grat-actions">
+        <div class="grat-title">My gratitude keepsake</div>
+        ${gratEntry && typeof gratEntry.text === "string" && gratEntry.text.trim()
+          ? `<div class="grat-today-line">${escapeHtml(gratEntry.text)}</div>`
+          : `<p class="grat-saved-note" style="margin:0;">Your line for today is written on the Today screen.</p>`}
+        <div class="grat-actions" style="justify-content:flex-start;">
           <button class="btn btn-ghost btn-sm" id="grat-keepsake-btn">Open my keepsake</button>
-          <button class="btn btn-sage btn-sm" id="grat-save-btn">Save</button>
         </div>
-        ${gratEntry ? `<div class="grat-saved-note">Saved for today. You can change it any time today.</div>` : ""}
       </div>
 
       <h2 class="section-title">Play & Fill Your Cup</h2>
@@ -620,42 +942,7 @@ window.KalaUI = (() => {
     document.getElementById("open-sketch-pad").onclick = () => window.KalaExperiences.openSketchPad();
     document.getElementById("open-cup-spark").onclick = () => openCupModal();
 
-    /* Gratitude space. Typing and chip taps only touch the draft, never save. */
-    const gratInput = document.getElementById("grat-input");
-    gratInput.value = gratDraft.text;
-    gratInput.oninput = () => { gratDraft.text = gratInput.value; };
-    el.querySelectorAll(".grat-chip").forEach(chip => {
-      chip.onclick = () => {
-        gratDraft.theme = chip.dataset.themeId;
-        el.querySelectorAll(".grat-chip").forEach(c => {
-          const on = c === chip;
-          c.classList.toggle("selected", on);
-          c.setAttribute("aria-pressed", on ? "true" : "false");
-        });
-      };
-    });
-    gratInput.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("grat-save-btn").click(); } };
     document.getElementById("grat-keepsake-btn").onclick = () => openKeepsakeModal();
-    document.getElementById("grat-save-btn").onclick = () => {
-      const text = gratInput.value.trim().slice(0, 140);
-      if (!text) { showToast("Write one small thing first"); gratInput.focus(); return; }
-      const validTheme = window.KALA_CONTENT.gratitudeThemes.some(t => t.id === gratDraft.theme);
-      if (!validTheme) { showToast("Pick what it is about"); return; }
-      const day = window.KalaState.todayStr();
-      const existing = st.gratitude.find(g => g && g.date === day);
-      gratDraft = { date: day, text, theme: gratDraft.theme };
-      window.KalaAudio.waterPlink();
-      if (existing) {
-        existing.text = text;
-        existing.theme = gratDraft.theme;
-        window.KalaState.save();
-        showToast("Updated in your keepsake");
-      } else {
-        st.gratitude.unshift({ date: day, text, theme: gratDraft.theme });
-        window.KalaState.awardProgress(2, 2, "Gratitude");
-        showToast("Kept in your keepsake · +2 XP");
-      }
-    };
 
     el.querySelectorAll(".mood-btn").forEach(btn => {
       btn.onclick = () => { window.KalaState.logMood(btn.dataset.mood); window.KalaAudio.waterPlink(); showToast("Gentle check-in saved"); };
@@ -832,6 +1119,7 @@ window.KalaUI = (() => {
       box.innerHTML = `
         <div class="garden-canvas-wrap">
           <canvas id="garden-fx-canvas" width="440" height="340"></canvas>
+          <div class="garden-items" aria-hidden="true">${gardenItemsMarkup(st.economy.equippedGarden)}</div>
           <div class="garden-puppush-slot" id="garden-pup-slot">
             ${window.PuppushRig.renderSVG({ mood: "awake", equipped: st.economy.equippedPuppush, stage: pupStage.id , allowClip: true })}
           </div>
@@ -915,7 +1203,7 @@ window.KalaUI = (() => {
         chk.style.cssText = "width:20px;height:20px;margin-top:2px;accent-color:var(--accent-sage);cursor:pointer;";
         chk.onchange = () => {
           s.done = chk.checked;
-          if (s.done) { window.KalaState.awardProgress(5, 5, "Our Nest"); window.KalaAudio.chime(); showToast("Tiny home win · +5 XP"); }
+          if (s.done) { window.KalaState.awardProgress(8, 8, "Our Nest"); window.KalaAudio.chime(); showToast("Tiny home win · +8 XP"); }
           else window.KalaState.save();
         };
         const body = document.createElement("div"); body.style.flex = "1";
@@ -937,6 +1225,14 @@ window.KalaUI = (() => {
   }
 
   /* Lush Moonlight Garden Canvas matching our visual mockup */
+  /* Garden treasures are painted images placed over the backdrop (see .gi-* in styles.css).
+     They are real elements, not canvas drawings, so they stay sharp and keep their shape on any phone width. */
+  function gardenItemsMarkup(eq) {
+    const ids = [eq && eq.gate, eq && eq.lights].concat((eq && eq.decor) || []).filter(Boolean);
+    const img = (id, extra) => `<img class="gi gi-${id}${extra || ""}" src="./assets/garden/${id}.webp" alt="" decoding="async" onerror="this.remove()">`;
+    return ids.map(id => (id === "gar_ferns" ? img(id) + img(id, " gi-flip") : img(id))).join("");
+  }
+
   function startGardenCanvas(equippedGarden) {
     const canvas = document.getElementById("garden-fx-canvas");
     if (!canvas) return;
@@ -961,95 +1257,6 @@ window.KalaUI = (() => {
 
       // The sky, moon and hill are the painted backdrop on .garden-canvas-wrap (assets/garden/moonlight-backdrop.webp).
       // This canvas only adds the twinkle, the garden treasures and the fireflies on top of it.
-
-      // Ornate Wrought-Iron Moon Arch Gate (always softly framed, ornate when unlocked)
-      if (equippedGarden.gate === "gar_moon_gate") {
-        ctx.strokeStyle = "#CBD4D9"; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(220, 180, 128, Math.PI, 0); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(92, 180); ctx.lineTo(92, 310); ctx.moveTo(348, 180); ctx.lineTo(348, 310); ctx.stroke();
-        ctx.strokeStyle = "rgba(203,212,217,0.55)"; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(220, 180, 114, Math.PI, 0); ctx.stroke();
-        // Top ornate scroll flourish
-        ctx.beginPath(); ctx.arc(220, 46, 12, 0, Math.PI * 2); ctx.stroke();
-      } else if (equippedGarden.gate === "gar_nika_tree") {
-        ctx.fillStyle = "rgba(38, 72, 61, 0.85)";
-        ctx.beginPath(); ctx.ellipse(220, 42, 200, 68, 0, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Hanging Paper Lanterns
-      if (equippedGarden.lights === "gar_lanterns") {
-        const t = Date.now() * 0.002;
-        [135, 220, 305].forEach((lx, i) => {
-          const ly = 112 + (i === 1 ? -16 : 10) + Math.sin(t + i) * 3;
-          ctx.strokeStyle = "rgba(230,194,128,0.55)"; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.moveTo(lx, 56); ctx.lineTo(lx, ly - 12); ctx.stroke();
-          ctx.fillStyle = "rgba(245,208,138,0.28)"; ctx.beginPath(); ctx.arc(lx, ly, 26, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#F7D996"; ctx.beginPath(); ctx.ellipse(lx, ly, 11, 14, 0, 0, Math.PI * 2); ctx.fill();
-        });
-      }
-
-      // Lotus Tide Pool
-      if (equippedGarden.decor.includes("gar_lotus_pool")) {
-        ctx.fillStyle = "rgba(79, 140, 148, 0.5)";
-        ctx.beginPath(); ctx.ellipse(92, 294, 72, 22, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#D4A5D9";
-        ctx.beginPath(); ctx.arc(76, 290, 7, 0, Math.PI * 2); ctx.arc(108, 296, 6, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Lush Ferns & Blooming Purple Violets
-      if (equippedGarden.decor.includes("gar_ferns")) {
-        [[30, 306, -0.35], [75, 318, -0.15], [365, 318, 0.15], [410, 306, 0.35]].forEach(([fx, fy, rot]) => {
-          ctx.save(); ctx.translate(fx, fy); ctx.rotate(rot);
-          ctx.fillStyle = "#3F6953"; ctx.beginPath(); ctx.ellipse(0, 0, 48, 20, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#5B876C"; ctx.beginPath(); ctx.ellipse(0, -10, 36, 14, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        });
-        [[36, 286], [58, 298], [86, 308], [354, 308], [382, 296], [404, 284]].forEach(([vx, vy]) => {
-          ctx.fillStyle = "#B59ED4"; ctx.beginPath(); ctx.arc(vx, vy, 5.2, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#F3D99B"; ctx.beginPath(); ctx.arc(vx, vy, 1.8, 0, Math.PI * 2); ctx.fill();
-        });
-      }
-
-      if (equippedGarden.decor.includes("gar_cushion")) {
-        ctx.fillStyle = "#7D9A82"; ctx.beginPath(); ctx.ellipse(220, 310, 74, 18, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      if (equippedGarden.lights === "gar_windchimes") {
-        ctx.strokeStyle = "#E6C280"; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(85, 58); ctx.lineTo(125, 58); ctx.stroke();
-        [94, 105, 116].forEach((cx, idx) => {
-          ctx.beginPath(); ctx.moveTo(cx, 58); ctx.lineTo(cx, 78 + (idx % 2) * 8); ctx.stroke();
-          ctx.fillStyle = idx % 2 === 0 ? "#F3D99B" : "#EFEBF5";
-          ctx.beginPath(); ctx.arc(cx, 82 + (idx % 2) * 8, 4, 0, Math.PI * 2); ctx.fill();
-        });
-      }
-      if (equippedGarden.decor.includes("gar_surfboard")) {
-        ctx.save(); ctx.translate(390, 248); ctx.rotate(-0.22);
-        ctx.fillStyle = "#2A6D77"; ctx.beginPath(); ctx.ellipse(0, 0, 12, 42, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#F7F3EC"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(0, 38); ctx.stroke();
-        ctx.restore();
-      }
-      if (equippedGarden.decor.includes("gar_fishing_dock")) {
-        ctx.fillStyle = "#8C6D4F"; ctx.fillRect(28, 254, 72, 9);
-        ctx.fillStyle = "#5C493E"; ctx.fillRect(38, 263, 7, 20); ctx.fillRect(82, 263, 7, 20);
-        ctx.fillStyle = "#D9B882"; ctx.fillRect(46, 238, 24, 16);
-      }
-      if (equippedGarden.decor.includes("gar_fairy_bench")) {
-        ctx.fillStyle = "#7D6147"; ctx.fillRect(308, 250, 68, 12); ctx.fillRect(304, 266, 76, 8);
-        ctx.fillRect(312, 262, 6, 22); ctx.fillRect(366, 262, 6, 22);
-      }
-      if (equippedGarden.decor.includes("gar_herb_pots")) {
-        [[142, 304], [164, 308]].forEach(([px, py]) => {
-          ctx.fillStyle = "#C96B4B"; ctx.fillRect(px - 8, py, 16, 14);
-          ctx.fillStyle = "#7D9A82"; ctx.beginPath(); ctx.arc(px, py - 3, 9, 0, Math.PI * 2); ctx.fill();
-        });
-      }
-      if (equippedGarden.decor.includes("gar_stargazer_scope")) {
-        ctx.strokeStyle = "#5C493E"; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(350, 224); ctx.lineTo(338, 262); ctx.moveTo(350, 224); ctx.lineTo(362, 262); ctx.stroke();
-        ctx.save(); ctx.translate(350, 222); ctx.rotate(-0.48);
-        ctx.fillStyle = "#E6C280"; ctx.fillRect(-16, -4, 34, 8);
-        ctx.restore();
-      }
 
       // Floating Golden Fireflies
       fireflies.forEach(f => {
