@@ -1,4 +1,4 @@
-const CACHE = "kala-v16";
+const CACHE = "kala-v17";
 // Puppush sprite sheets live in their own cache so an app update does not download them again.
 // Bump CLIPS_VERSION at the top of build.py whenever a sheet changes under the same file name.
 const CLIPS = "kala-clips-1";
