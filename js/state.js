@@ -5,7 +5,10 @@
 
 window.KalaState = (() => {
   const STORAGE_KEY = "kala_state_v1";
-  const DEFAULT_EDD = "2027-06-15";
+  const DEFAULT_EDD = "2027-06-08"; // corrected date from the dating scan of 6 December 2026
+  /* Built-in dates used before. A saved due date equal to one of these was never her own
+     choice, so it follows the current one, unless she has set a date herself (meta.eddOwn). */
+  const OLD_EDDS = ["2027-06-15"];
   const GAME_DAILY_LIMIT_SEC = 20 * 60;
 
   function todayStr() {
@@ -100,7 +103,11 @@ window.KalaState = (() => {
       eco.equippedGarden = d.equippedGarden;
     }
     if (!(Number(merged.meta.freshStart) >= FRESH_START_VERSION)) merged.meta.freshStart = FRESH_START_VERSION;
-    return { state: merged, didReset };
+
+    let eddMoved = false;
+    if (!isPlainObject(merged.profile)) merged.profile = fresh.profile;
+    if (!merged.meta.eddOwn && OLD_EDDS.includes(merged.profile.dueDate)) { merged.profile.dueDate = DEFAULT_EDD; eddMoved = true; }
+    return { state: merged, didReset, eddMoved };
   }
 
   function load() {
@@ -109,7 +116,7 @@ window.KalaState = (() => {
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       const res = normalizeState(parsed);
-      if (res.didReset) {
+      if (res.didReset || res.eddMoved) {
         /* save() is not usable this early, so write the reset copy directly */
         res.state.updatedAt = new Date().toISOString();
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(res.state)); } catch {}

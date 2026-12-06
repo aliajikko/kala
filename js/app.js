@@ -893,7 +893,7 @@ window.KalaUI = (() => {
       const steps = st.nest.steps;
       box.innerHTML = `
         <div class="card card-sage">
-          <div style="font-weight:600;color:var(--ink-primary);">Our Home Before 15 June 2027</div>
+          <div style="font-weight:600;color:var(--ink-primary);">Our Home Before ${new Date((st.profile.dueDate || "2027-06-08") + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</div>
           <p style="font-size:13px;color:var(--ink-muted);margin:4px 0 0;">Tiny 10-minute corners — big room & cupboard milestones are tagged <strong>Together</strong> so you never carry it alone.</p>
         </div>
         <div id="nest-list"></div>
@@ -1097,7 +1097,7 @@ window.KalaUI = (() => {
       <div class="card">
         <div style="font-weight:600;color:var(--ink-primary);margin-bottom:8px;">Timeline (Pregnancy → 18 Months)</div>
         <label style="font-size:12.5px;color:var(--ink-muted);">Estimated Due Date</label>
-        <input type="date" id="set-edd" class="input-field" value="${st.profile.dueDate || "2027-06-15"}" style="margin:4px 0 10px;">
+        <input type="date" id="set-edd" class="input-field" value="${st.profile.dueDate || "2027-06-08"}" style="margin:4px 0 10px;">
         <label style="font-size:12.5px;color:var(--ink-muted);">Baby's Birth Date (leave blank until baby arrives)</label>
         <input type="date" id="set-birth" class="input-field" value="${st.profile.birthDate || ""}" style="margin:4px 0 10px;">
         <label style="font-size:12.5px;color:var(--ink-muted);">Preview / Override Phase</label>
@@ -1135,7 +1135,7 @@ window.KalaUI = (() => {
     document.getElementById("set-theme-dark").onclick = () => { st.settings.theme = "dark"; window.KalaState.save(); openSettings(); };
     document.getElementById("set-roam").onchange = e => { st.settings.roamingPuppush = e.target.checked; window.KalaState.save(); window.PuppushRoamer.setTab(currentTab); };
     document.getElementById("set-sound").onchange = e => { st.settings.soundEnabled = e.target.checked; window.KalaState.save(); };
-    document.getElementById("set-edd").onchange = e => { st.profile.dueDate = e.target.value; window.KalaState.save(); };
+    document.getElementById("set-edd").onchange = e => { st.profile.dueDate = e.target.value; st.meta = st.meta || {}; st.meta.eddOwn = true; window.KalaState.save(); };
     document.getElementById("set-birth").onchange = e => { st.profile.birthDate = e.target.value || null; window.KalaState.save(); };
     document.getElementById("set-phase").onchange = e => { st.profile.phaseOverride = e.target.value || null; window.KalaState.save(); };
 
