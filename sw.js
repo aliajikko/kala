@@ -1,4 +1,4 @@
-const CACHE = "kala-v17";
+const CACHE = "kala-v18";
 // Puppush sprite sheets live in their own cache so an app update does not download them again.
 // Bump CLIPS_VERSION at the top of build.py whenever a sheet changes under the same file name.
 const CLIPS = "kala-clips-1";
@@ -71,6 +71,18 @@ const ASSETS = [
   "./assets/poses/neck_roll.svg",
   "./assets/poses/rib_breath.svg",
   "./assets/poses/walk.svg",
+  "./assets/garden/gar_cushion.webp",
+  "./assets/garden/gar_fairy_bench.webp",
+  "./assets/garden/gar_ferns.webp",
+  "./assets/garden/gar_fishing_dock.webp",
+  "./assets/garden/gar_herb_pots.webp",
+  "./assets/garden/gar_lanterns.webp",
+  "./assets/garden/gar_lotus_pool.webp",
+  "./assets/garden/gar_moon_gate.webp",
+  "./assets/garden/gar_nika_tree.webp",
+  "./assets/garden/gar_stargazer_scope.webp",
+  "./assets/garden/gar_surfboard.webp",
+  "./assets/garden/gar_windchimes.webp",
   "./assets/garden/lotus-tide-pool.svg",
   "./assets/garden/monstera-ferns.svg",
   "./assets/garden/moon-arch-gate.svg",
@@ -78,6 +90,7 @@ const ASSETS = [
   "./assets/garden/nika-banyan.svg",
   "./assets/garden/paper-lanterns.svg",
   "./assets/garden/sage-cushion.svg",
+  "./assets/sky/sky-sunset.webp",
   "./assets/puppush/puppush-awake.svg",
   "./assets/puppush/puppush-crown.svg",
   "./assets/puppush/puppush-cushion.svg",

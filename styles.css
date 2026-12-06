@@ -5,25 +5,25 @@
    ========================================================================== */
 
 :root {
-  --bg-canvas: #F7F3EC;
-  --bg-card: #FFFDF9;
-  --bg-well: #EFE9DE;
-  --ink-primary: #1D4E56;
-  --ink-body: #243B40;
-  --ink-muted: #5B6F73;
-  --accent-violet: #7E6B96;
-  --accent-violet-soft: #EFEBF5;
-  --accent-terracotta: #C96B4B;
-  --accent-terracotta-soft: #F9ECE7;
-  --accent-sage: #7D9A82;
-  --accent-sage-soft: #EBF2EC;
-  --accent-gold: #E6C280;
-  --accent-gold-soft: #FBF4E4;
-  --ink-gold-deep: #8F6B28;
-  --border-soft: rgba(29, 78, 86, 0.11);
-  --shadow-card: 0 4px 18px rgba(29, 78, 86, 0.06), 0 1px 2px rgba(29, 78, 86, 0.04);
-  --shadow-float: 0 10px 30px rgba(29, 78, 86, 0.14);
-
+  /* Pastel sunset palette (set 2026-12-06): blush paper, plum ink, coral, apricot and lavender accents */
+  --bg-canvas: #FDF1EC;
+  --bg-card: #FFFAF7;
+  --bg-well: #F8E4DD;
+  --ink-primary: #4A2F52;
+  --ink-body: #45343F;
+  --ink-muted: #7A6476;
+  --accent-violet: #8E78B5;
+  --accent-violet-soft: #F1EAF8;
+  --accent-terracotta: #D66E63;
+  --accent-terracotta-soft: #FCE8E3;
+  --accent-sage: #7C9E93;
+  --accent-sage-soft: #E8F2EE;
+  --accent-gold: #F2C48D;
+  --accent-gold-soft: #FDF0DF;
+  --ink-gold-deep: #9A6530;
+  --border-soft: rgba(74, 47, 82, 0.11);
+  --shadow-card: 0 4px 18px rgba(74, 47, 82, 0.07), 0 1px 2px rgba(74, 47, 82, 0.04);
+  --shadow-float: 0 10px 30px rgba(74, 47, 82, 0.15);
   /* Strict True Jet-Black Puppush Tokens */
   --puppush-coat-core: #111012;
   --puppush-coat-mid: #1C1818;
@@ -54,15 +54,15 @@
   --ink-primary: #F2ECE1;
   --ink-body: #D8E2E0;
   --ink-muted: #8FA8AD;
-  --accent-violet: #A996C2;
-  --accent-violet-soft: rgba(169, 150, 194, 0.16);
-  --accent-terracotta: #D97D5E;
-  --accent-terracotta-soft: rgba(217, 125, 94, 0.18);
+  --accent-violet: #BBA6D8;
+  --accent-violet-soft: rgba(187, 166, 216, 0.17);
+  --accent-terracotta: #E88578;
+  --accent-terracotta-soft: rgba(232, 133, 120, 0.19);
   --accent-sage: #8FB095;
   --accent-sage-soft: rgba(143, 176, 149, 0.16);
-  --accent-gold: #EED093;
-  --accent-gold-soft: rgba(238, 208, 147, 0.16);
-  --ink-gold-deep: #F3D99B;
+  --accent-gold: #F4CDA0;
+  --accent-gold-soft: rgba(244, 205, 160, 0.17);
+  --ink-gold-deep: #F6D9B0;
   --border-soft: rgba(242, 236, 225, 0.11);
   --shadow-card: 0 6px 22px rgba(6, 16, 20, 0.35);
   --shadow-float: 0 12px 34px rgba(6, 16, 20, 0.5);
@@ -358,6 +358,24 @@ body::before {
   box-shadow: var(--shadow-float);
 }
 .garden-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Painted garden treasures. Farther items sit higher and behind nearer ones. Puppush is z-index 5. */
+.garden-items { position: absolute; inset: 0; pointer-events: none; }
+.gi { position: absolute; height: auto; display: block; filter: drop-shadow(0 4px 6px rgba(8, 16, 22, 0.28)); }
+.gi-gar_nika_tree { top: -8px; left: -3%; width: 106%; z-index: 1; filter: none; }
+.gi-gar_moon_gate { left: 50%; bottom: 34px; width: 62%; transform: translateX(-50%); z-index: 1; }
+.gi-gar_lanterns { top: 42px; left: 24%; width: 52%; z-index: 2; transform-origin: 50% 0; animation: giSway 5.5s ease-in-out infinite; }
+.gi-gar_windchimes { top: 34px; left: 13%; width: 15%; z-index: 2; transform-origin: 50% 0; animation: giSway 4.2s ease-in-out infinite; }
+.gi-gar_fishing_dock { left: 3%; bottom: 62px; width: 23%; z-index: 2; }
+.gi-gar_stargazer_scope { right: 23%; bottom: 60px; width: 12%; z-index: 2; }
+.gi-gar_fairy_bench { right: 9%; bottom: 44px; width: 25%; z-index: 3; }
+.gi-gar_surfboard { right: 2%; bottom: 58px; width: 7.5%; transform: rotate(8deg); z-index: 2; }
+.gi-gar_lotus_pool { left: 10%; bottom: 34px; width: 30%; z-index: 3; filter: none; }
+.gi-gar_cushion { left: 50%; bottom: 8px; width: 38%; transform: translateX(-50%); z-index: 4; filter: none; }
+.gi-gar_herb_pots { left: 22%; bottom: 6px; width: 12%; z-index: 6; }
+.gi-gar_ferns { left: -6%; bottom: -12px; width: 24%; z-index: 6; }
+.gi-gar_ferns.gi-flip { left: auto; right: -6%; transform: scaleX(-1); }
+@keyframes giSway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@media (prefers-reduced-motion: reduce) { .gi { animation: none !important; } }
 .garden-puppush-slot {
   position: absolute;
   bottom: 16px;
@@ -698,6 +716,116 @@ body::before {
 [data-theme="dark"] .grat-chip.selected { background: var(--accent-gold); border-color: var(--accent-gold); color: #132A30; }
 .grat-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
 .grat-saved-note { font-size: 12px; color: var(--ink-muted); margin-top: 8px; }
+
+.grat-today-line { font-family: var(--font-serif); font-size: 16px; line-height: 1.4; color: var(--ink-primary); overflow-wrap: anywhere; margin-bottom: 2px; }
+
+/* Today: sky header, compact gratitude line, three quick buttons, "Today so far" */
+/* A painted pastel sunset behind the greeting */
+.today-sky { position: relative; padding: 20px 16px 30px; margin: 0 -4px 6px; border-radius: 22px; overflow: hidden; }
+.today-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
+.today-sky > * { position: relative; }
+/* One pastel sunset sky at every hour. data-sky stays on the element in case the hours are used again. */
+.today-sky::before { background-image: url("./assets/sky/sky-sunset.webp"); }
+.today-sky .hero-greeting { color: #4A2F52; }
+.today-sky .subtitle { color: #5C4460; }
+/* On the dark theme the same paintings are dimmed so the light text stays readable */
+[data-theme="dark"] .today-sky::before { filter: brightness(0.42) saturate(1.15); opacity: 1; }
+[data-theme="dark"] .today-sky .hero-greeting { color: #F4EFE6; }
+[data-theme="dark"] .today-sky .subtitle { color: #D5DCD9; }
+.today-sky .subtitle { margin-bottom: 0; }
+#today-above .puppush-stage { margin-bottom: 18px; }
+.today-grat { margin-bottom: 18px; padding: 14px; }
+.today-grat .grat-title { display: block; font-size: 15.5px; margin-bottom: 8px; }
+.grat-line { display: flex; gap: 8px; align-items: stretch; }
+.grat-line .input-field { flex: 1; min-width: 0; }
+.grat-line .btn { flex-shrink: 0; }
+.today-grat .grat-chips { margin-top: 9px; gap: 6px; }
+.today-grat .grat-chip { padding: 6px 11px; min-height: 32px; font-size: 12.4px; }
+.today-block { margin-bottom: 18px; }
+.today-block > .card:last-child { margin-bottom: 0; }
+.quick-grid.quick-grid-3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.quick-grid-3 .quick-tile { padding: 11px 10px; min-width: 0; font-family: var(--font-sans); }
+.quick-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 22px; }
+.quick-grid-3 .badge { padding: 3px 7px; font-size: 10.8px; white-space: nowrap; }
+.quick-grid-3 .quick-tile-title { font-size: 13.2px; line-height: 1.25; }
+.quick-grid-3 .quick-tile-meta { font-size: 11.4px; line-height: 1.3; }
+[data-theme="dark"] .quick-grid-3 .quick-tile svg { stroke: var(--ink-primary); }
+
+.today-more { margin-bottom: 8px; }
+.today-more > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 10px 20px;
+  min-height: 42px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.today-more > summary::-webkit-details-marker { display: none; }
+.today-more > summary::marker { content: ""; }
+.today-more > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s var(--ease-calm);
+}
+.today-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.today-more > summary:focus-visible { outline: 2px solid var(--accent-violet); outline-offset: 2px; }
+[data-theme="dark"] .today-more > summary { border-color: rgba(242, 236, 225, 0.22); }
+.today-more-body { margin-top: 14px; }
+
+/* Cooking picker and movement log sheets */
+.sheet-helper { font-size: 12.8px; color: var(--ink-muted); margin: 0 0 12px; line-height: 1.45; }
+.sheet-label { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-violet); margin-top: 14px; }
+.choice-list { display: flex; flex-direction: column; gap: 9px; }
+.choice-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-well);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-spring);
+}
+.choice-btn:active { transform: scale(0.97); }
+.choice-btn .badge { flex-shrink: 0; white-space: nowrap; }
+[data-theme="dark"] .choice-btn { border-color: rgba(242, 236, 225, 0.22); }
+.move-log-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--bg-well); margin-top: 6px; font-size: 13.5px; color: var(--ink-primary); }
+.move-log-row span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.move-log-row span:last-child { color: var(--ink-muted); white-space: nowrap; flex-shrink: 0; }
 
 .keepsake-empty { font-size: 14px; color: var(--ink-muted); margin: 6px 0 10px; }
 .keepsake-reflection {
