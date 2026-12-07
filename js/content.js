@@ -216,9 +216,11 @@ window.KALA_CONTENT = {
     { id: "people", label: "My people" },
     { id: "body", label: "My body" },
     { id: "home", label: "Our home" },
+    { id: "place", label: "Where we live" },
+    { id: "spirit", label: "My spirit" },
+    { id: "love", label: "My capacity to love" },
     { id: "self", label: "Who I am" },
-    { id: "joys", label: "Small joys" },
-    { id: "faith", label: "Faith" }
+    { id: "joys", label: "Small joys" }
   ],
 
   gratitudeReflections: {
@@ -227,7 +229,9 @@ window.KALA_CONTENT = {
     home: "So much of what you wrote is about home. You have made a place that feels safe and warm, and your baby is coming home to it.",
     self: "Many of these are about who you are. You have grown into someone you can be proud of, and you took the time to see her.",
     joys: "You notice small things. Someone who can find joy in a cup of tea or an evening sky will show a child how to find it too.",
-    faith: "Your faith runs through these pages. You have carried your gratitude to its source, and it has steadied you."
+    place: "You wrote often about where you live. The sea, the light and the island are part of you, and your baby will grow up inside that beauty.",
+    spirit: "Your spirit runs through these pages. You kept returning to what is larger than you, and it has steadied you.",
+    love: "So many of these are about loving. Your capacity to love is already wide, and your baby is arriving into it."
   },
 
   gratitudeClosing: "These are your own words. This is the life you have built.",

@@ -89,6 +89,8 @@ window.KalaState = (() => {
     if (!Array.isArray(eco.equippedGarden.decor)) eco.equippedGarden.decor = [];
 
     if (!Array.isArray(merged.gratitude)) merged.gratitude = [];
+    /* The "Faith" theme became "My spirit" on 2026-12-07. Older entries move with it so none are lost. */
+    merged.gratitude.forEach(g => { if (g && g.theme === "faith") g.theme = "spirit"; });
     if (!isPlainObject(merged.dailyLogs)) merged.dailyLogs = {};
     if (!isPlainObject(merged.meta)) merged.meta = {};
 

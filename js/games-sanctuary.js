@@ -149,7 +149,7 @@ window.KalaExperiences = (() => {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div>
           <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);font-size:21px;">Moonlight Hop</h2>
-          <div id="hop-timer-label" style="font-size:12px;color:var(--ink-muted);">${mins} min left today · Tap to jump (${isKitten ? "Baby Kitten" : "Graceful Leap"})</div>
+          <div id="hop-timer-label" style="font-size:12px;color:var(--ink-muted);">${mins} min left today · Tap to jump, tap again in the air</div>
         </div>
         <button class="btn btn-ghost btn-sm" id="hop-close-btn">Done</button>
       </div>
@@ -157,15 +157,15 @@ window.KalaExperiences = (() => {
         <canvas id="hop-canvas" class="canvas-box" width="420" height="250" style="background:#132A30;"></canvas>
         <div id="hop-gameover" class="hop-gameover-overlay" hidden>
           <div class="hop-gameover-card">
-            <span class="badge badge-gold">Nice Leap!</span>
-            <h3 style="font-family:var(--font-serif);margin:6px 0 4px;color:var(--ink-primary);font-size:22px;">Game Over</h3>
+            <span class="badge badge-gold">Nice leaping</span>
+            <h3 style="font-family:var(--font-serif);margin:6px 0 4px;color:var(--ink-primary);font-size:22px;">Time for a rest</h3>
             <p id="hop-go-stats" style="font-size:13px;color:var(--ink-muted);margin:0 0 12px;"></p>
             <button class="btn btn-primary btn-sm" id="hop-restart-btn" style="width:100%;">Play Again</button>
           </div>
         </div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;">
-        <span>Stars: <strong id="hop-score">0</strong> · <span id="hop-mb-progress" style="color:var(--ink-gold-deep);font-weight:600;">0/25 → 1 Moonbeam</span></span>
+        <span>Stars: <strong id="hop-score">0</strong> · <span id="hop-mb-progress" style="color:var(--ink-gold-deep);font-weight:600;">0/5 → 1 Moonbeam</span></span>
         <span style="color:var(--ink-muted);">Best: <strong id="hop-best">${window.KalaState.get().game.bestScore}</strong></span>
       </div>`;
     modal.classList.add("open");
@@ -179,18 +179,27 @@ window.KalaExperiences = (() => {
     const goOverlay = document.getElementById("hop-gameover");
     const goStats = document.getElementById("hop-go-stats");
 
-    let catY = 182, catVy = 0, grounded = true, landSquash = 0, crouchFrame = 0;
+    /* Gentler game (2026-12-07): 5 stars make a Moonbeam, a second tap in the air is a double jump,
+       toadstools come less often and the hit area is smaller. XP stays at 1 per 25 stars so the
+       game does not outrun Puppush's growth. */
+    const STARS_PER_MOONBEAM = 5, STARS_PER_XP = 25;
+    const mbLabel = () => `${score % STARS_PER_MOONBEAM}/${STARS_PER_MOONBEAM} → 1 Moonbeam${sessionCoins ? ` · +${sessionCoins} this run` : ""}`;
+    let catY = 182, catVy = 0, grounded = true, landSquash = 0, crouchFrame = 0, airJumpUsed = false;
     let score = 0, sessionCoins = 0, frame = 0, isGameOver = false;
+    /* Three bumps per run: touching a toadstool costs one, the third ends the run */
+    const BUMPS_PER_RUN = 3;
+    let bumpsLeft = BUMPS_PER_RUN, safeFrames = 0;
     let stars = Array.from({ length: 26 }, () => ({ x: Math.random() * 420, y: Math.random() * 140, r: 0.8 + Math.random() * 1.4 }));
     let obstacles = [], collectibles = [], particles = [];
     const eq = window.KalaState.get().economy.equippedPuppush;
 
     function resetRun() {
-      catY = 182; catVy = 0; grounded = true; landSquash = 0; crouchFrame = 0;
+      catY = 182; catVy = 0; grounded = true; landSquash = 0; crouchFrame = 0; airJumpUsed = false;
       score = 0; sessionCoins = 0; frame = 0; isGameOver = false;
+      bumpsLeft = BUMPS_PER_RUN; safeFrames = 0;
       obstacles = []; collectibles = []; particles = [];
       scoreEl.textContent = "0";
-      mbProgEl.textContent = "0/25 → 1 Moonbeam";
+      mbProgEl.textContent = mbLabel();
       goOverlay.hidden = true;
     }
 
@@ -206,8 +215,16 @@ window.KalaExperiences = (() => {
     function jump() {
       if (isGameOver) return;
       if (grounded) {
-        crouchFrame = 4;
+        if (crouchFrame === 0) {
+          crouchFrame = 2;
+          window.KalaAudio.waterPlink();
+        }
+      } else if (!airJumpUsed) {
+        /* Double jump: one extra push while in the air */
+        airJumpUsed = true;
+        catVy = isKitten ? -9.2 : -9.8;
         window.KalaAudio.waterPlink();
+        for (let i = 0; i < 5; i++) particles.push({ x: 86 + (Math.random() - 0.5) * 16, y: catY + 6, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 1.5, life: 18 });
       }
     }
 
@@ -224,7 +241,7 @@ window.KalaExperiences = (() => {
       window.KalaState.addGameSeconds(1, score);
       const left = window.KalaState.getGameRemainingSec();
       const m = Math.floor(left / 60), s = String(left % 60).padStart(2, "0");
-      timerEl.textContent = `${m}:${s} left today · Tap to jump`;
+      timerEl.textContent = `${m}:${s} left today · Tap to jump, tap again in the air`;
       if (left <= 0) { stopAndClose(); openMoonlightHop(); }
     }, 1000);
 
@@ -331,6 +348,7 @@ window.KalaExperiences = (() => {
           }
         }
         if (landSquash > 0) landSquash--;
+        if (safeFrames > 0) safeFrames--;
       }
 
       const g = ctx.createLinearGradient(0, 0, 0, 250);
@@ -348,13 +366,13 @@ window.KalaExperiences = (() => {
       ctx.fillStyle = "#7D9A82"; ctx.fillRect(0, 198, 420, 3);
 
       if (!isGameOver) {
-        if (frame % 105 === 0) obstacles.push({ x: 440, r: 11 + Math.random() * 4 });
+        if (frame > 150 && frame % 150 === 0) obstacles.push({ x: 440, r: 10 + Math.random() * 3 });
         if (frame % 54 === 0) collectibles.push({ x: 440, y: 110 + Math.random() * 58, taken: false });
 
         if (!grounded) {
           catVy += 0.54;
           catY += catVy;
-          if (catY >= 182) { catY = 182; catVy = 0; grounded = true; landSquash = 5; }
+          if (catY >= 182) { catY = 182; catVy = 0; grounded = true; airJumpUsed = false; landSquash = 5; }
         }
       }
 
@@ -362,8 +380,12 @@ window.KalaExperiences = (() => {
         if (!isGameOver) o.x -= 3.1;
         ctx.fillStyle = "#C96B4B"; ctx.beginPath(); ctx.arc(o.x, 196, o.r, Math.PI, 0); ctx.fill();
         ctx.fillStyle = "#F7F3EC"; ctx.fillRect(o.x - 4, 194, 8, 6);
-        if (!isGameOver && Math.abs(o.x - 86) < 17 && catY > 170) {
-          triggerGameOver();
+        if (!isGameOver && !o.hit && safeFrames === 0 && Math.abs(o.x - 86) < 13 && catY > 174) {
+          o.hit = true;
+          bumpsLeft--;
+          safeFrames = 50;
+          window.KalaAudio.chime([392, 349.23]);
+          if (bumpsLeft <= 0) triggerGameOver();
         }
       });
       obstacles = obstacles.filter(o => o.x > -30);
@@ -373,17 +395,17 @@ window.KalaExperiences = (() => {
         if (!c.taken) {
           ctx.fillStyle = "#E6C280"; ctx.beginPath(); ctx.arc(c.x, c.y, 7, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#FFFDF8"; ctx.beginPath(); ctx.arc(c.x - 2, c.y - 2, 2.2, 0, Math.PI * 2); ctx.fill();
-          if (!isGameOver && Math.hypot(c.x - 94, c.y - (catY - 8)) < 28) {
+          if (!isGameOver && Math.hypot(c.x - 94, c.y - (catY - 8)) < 34) {
             c.taken = true;
             score++;
             scoreEl.textContent = score;
-            const rem = score % 25;
-            mbProgEl.textContent = `${rem === 0 ? 25 : rem}/25 → 1 Moonbeam`;
-            if (score % 25 === 0) {
+            if (score % STARS_PER_MOONBEAM === 0) {
               sessionCoins++;
-              window.KalaState.awardProgress(1, 1, "Moonlight Hop (25 stars)");
-              window.KalaUI.showToast("25 Stars Caught · +1 Moonbeam & +1 XP!");
+              const xpNow = score % STARS_PER_XP === 0 ? 1 : 0;
+              window.KalaState.awardProgress(xpNow, 1, "Moonlight Hop");
+              if (xpNow) window.KalaUI.showToast(`${score} stars caught · +1 XP`);
             }
+            mbProgEl.textContent = mbLabel();
             window.KalaAudio.chime([659.25, 880]);
             for (let i = 0; i < 6; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 24 });
           }
@@ -398,7 +420,15 @@ window.KalaExperiences = (() => {
       });
       particles = particles.filter(p => p.life > 0);
 
-      drawArticulatedCat(86, catY);
+      /* Bumps left, shown as three small moons at the top left */
+      for (let i = 0; i < BUMPS_PER_RUN; i++) {
+        ctx.beginPath(); ctx.arc(18 + i * 16, 18, 5, 0, Math.PI * 2);
+        if (i < bumpsLeft) { ctx.fillStyle = "#F2C48D"; ctx.fill(); }
+        else { ctx.strokeStyle = "rgba(242,196,141,0.45)"; ctx.lineWidth = 1.5; ctx.stroke(); }
+      }
+
+      /* He blinks for a moment after a bump */
+      if (safeFrames === 0 || isGameOver || Math.floor(safeFrames / 5) % 2 === 0) drawArticulatedCat(86, catY);
       gameRaf = requestAnimationFrame(tick);
     }
     tick();
