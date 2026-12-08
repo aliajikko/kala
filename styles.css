@@ -827,6 +827,16 @@ body::before {
 .move-log-row span:first-child { overflow-wrap: anywhere; min-width: 0; }
 .move-log-row span:last-child { color: var(--ink-muted); white-space: nowrap; flex-shrink: 0; }
 
+/* Brain dump rows: folded by default, date and preview on one line, tap to open */
+.dump-row { margin-top: 8px; border-radius: 14px; background: var(--bg-well); overflow: hidden; }
+.dump-row summary { display: flex; align-items: center; gap: 10px; padding: 12px 13px; min-height: 46px; cursor: pointer; list-style: none; }
+.dump-row summary::-webkit-details-marker { display: none; }
+.dump-date { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--accent-violet); white-space: nowrap; }
+.dump-preview { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dump-chevron { flex-shrink: 0; width: 8px; height: 8px; border-right: 2px solid var(--ink-muted); border-bottom: 2px solid var(--ink-muted); transform: rotate(45deg); margin: -3px 3px 0 2px; transition: transform 0.2s var(--ease-calm); }
+.dump-row[open] .dump-chevron { transform: rotate(-135deg); margin-top: 4px; }
+.dump-row[open] .dump-preview { visibility: hidden; }
+.dump-full { padding: 0 14px 14px; font-size: 14px; line-height: 1.6; color: var(--ink-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 .keepsake-empty { font-size: 14px; color: var(--ink-muted); margin: 6px 0 10px; }
 .keepsake-reflection {
   background: var(--accent-gold-soft);
