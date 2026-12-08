@@ -898,13 +898,16 @@ window.KalaUI = (() => {
         <div id="brain-dump-list"></div>
       </div>`;
 
+    /* Brain dumps stay folded: date and a short preview, tap to open. The latest three show here,
+       and everything is in the vault. */
     const dumpList = document.getElementById("brain-dump-list");
-    st.sanctuary.brainDumps.slice(0, 3).forEach(d => {
-      const div = document.createElement("div");
-      div.className = "why-note"; div.style.marginTop = "8px";
-      div.textContent = `${d.date} — ${d.text}`;
-      dumpList.appendChild(div);
-    });
+    const allDumps = validDumps(st);
+    dumpList.innerHTML = allDumps.slice(0, DUMPS_ON_SCREEN).map(dumpRowMarkup).join("") +
+      (allDumps.length > DUMPS_ON_SCREEN
+        ? `<button class="btn btn-ghost btn-sm" id="open-dump-vault-btn" style="margin-top:10px;">Open my brain dump vault</button>`
+        : "");
+    const vaultBtn = document.getElementById("open-dump-vault-btn");
+    if (vaultBtn) vaultBtn.onclick = openDumpVault;
 
     function showPoetNote(animate = false) {
       const notes = window.KALA_CONTENT.poetNotes;
@@ -960,7 +963,8 @@ window.KalaUI = (() => {
       const inp = document.getElementById("brain-dump-input");
       if (!inp.value.trim()) return;
       st.sanctuary.brainDumps.unshift({ id: Date.now(), date: window.KalaState.todayStr(), text: inp.value.trim() });
-      st.sanctuary.brainDumps = st.sanctuary.brainDumps.slice(0, 30);
+      /* Her writing is kept. The old limit of 30 silently dropped older entries. */
+      st.sanctuary.brainDumps = st.sanctuary.brainDumps.slice(0, DUMPS_KEPT);
       inp.value = "";
       window.KalaState.awardProgress(2, 2, "Brain dump");
       window.KalaAudio.waterPlink();
@@ -1033,6 +1037,55 @@ window.KalaUI = (() => {
   }
 
   /* Gratitude keepsake: her own entries grouped by theme, newest first */
+  /* ---- Brain dump rows and vault ---- */
+  const DUMPS_ON_SCREEN = 3;
+  const DUMPS_KEPT = 400;
+
+  function validDumps(st) {
+    return (Array.isArray(st.sanctuary.brainDumps) ? st.sanctuary.brainDumps : [])
+      .filter(d => d && typeof d.text === "string" && d.text.trim());
+  }
+
+  function dumpRowMarkup(d) {
+    const text = d.text.trim();
+    const flat = text.replace(/\s+/g, " ");
+    const preview = flat.length > 64 ? flat.slice(0, 64).replace(/\s+\S*$/, "") + "…" : flat;
+    return `<details class="dump-row">
+        <summary>
+          <span class="dump-date">${escapeHtml(shortDate(d.date) || String(d.date || ""))}</span>
+          <span class="dump-preview">${escapeHtml(preview)}</span>
+          <span class="dump-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="dump-full">${escapeHtml(text)}</div>
+      </details>`;
+  }
+
+  function openDumpVault() {
+    const st = window.KalaState.get();
+    const sheet = document.getElementById("modal-sheet");
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const dumps = validDumps(st);
+    const groups = [];
+    dumps.forEach(d => {
+      const parts = String(d.date || "").split("-").map(Number);
+      const label = months[parts[1] - 1] && parts[0] ? `${months[parts[1] - 1]} ${parts[0]}` : "Earlier";
+      const last = groups[groups.length - 1];
+      if (last && last.label === label) last.items.push(d);
+      else groups.push({ label, items: [d] });
+    });
+    sheet.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);font-size:21px;">My brain dump vault</h2>
+        <button class="btn btn-ghost btn-sm" id="dump-vault-close">Close</button>
+      </div>
+      <p class="cup-helper">Everything you have unloaded, newest first. Tap one to open it.</p>
+      ${dumps.length
+        ? groups.map(g => `<div class="keepsake-group"><div class="keepsake-group-title">${escapeHtml(g.label)}</div>${g.items.map(dumpRowMarkup).join("")}</div>`).join("")
+        : `<p class="keepsake-empty">Nothing here yet.</p>`}`;
+    document.getElementById("modal-backdrop").classList.add("open");
+    document.getElementById("dump-vault-close").onclick = closeModal;
+  }
+
   function shortDate(dateStr) {
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const parts = String(dateStr || "").split("-").map(Number);
