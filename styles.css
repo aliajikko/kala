@@ -935,3 +935,103 @@ body::before {
   0% { opacity: 0.3; transform: scaleY(0.86) translateY(-6px); }
   100% { opacity: 1; transform: scaleY(1) translateY(0); }
 }
+
+/* Today: "My plan" card and the year-end double XP note */
+.today-plan { margin-bottom: 18px; padding: 14px; border-left: 4px solid var(--accent-violet, #8E78B5); }
+.today-plan .grat-title { font-size: 15.5px; margin-bottom: 2px; }
+.plan-helper { font-size: 12.4px; color: var(--ink-muted); margin: 0 0 10px; line-height: 1.45; }
+.plan-section + .plan-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(74, 47, 82, 0.10); }
+[data-theme="dark"] .plan-section + .plan-section { border-top-color: rgba(242, 236, 225, 0.14); }
+.plan-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 6px; }
+.plan-row { background: var(--bg-well, rgba(0,0,0,0.04)); border-radius: 12px; padding: 10px 12px; margin-bottom: 7px; }
+.plan-text { font-size: 14.5px; line-height: 1.4; color: var(--ink-primary); overflow-wrap: anywhere; }
+.plan-row.is-done .plan-text { color: var(--ink-muted); }
+.plan-row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.plan-row-actions .btn { width: auto; }
+.plan-carry { background: transparent; border: 1px dashed rgba(74, 47, 82, 0.22); }
+[data-theme="dark"] .plan-carry { border-color: rgba(242, 236, 225, 0.22); }
+.plan-carry .plan-text { color: var(--ink-muted); }
+.plan-add { margin-top: 2px; }
+.xp-boost-note { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); margin-bottom: 8px; text-align: left; }
+.xp-boost-note .badge { white-space: nowrap; flex-shrink: 0; }
+
+/* Today by time of day. Each card keeps its own holder, only the order changes. */
+#screen-today.active { display: flex; flex-direction: column; }
+#screen-today > #today-above { order: 1; }
+#screen-today > #today-plan { order: 2; }
+#screen-today > #today-below { order: 3; }
+#screen-today > #today-grat { order: 4; }
+#screen-today[data-daypart="evening"] > #today-grat, #screen-today[data-daypart="night"] > #today-grat { order: 2; }
+#screen-today[data-daypart="evening"] > #today-plan, #screen-today[data-daypart="night"] > #today-plan { order: 3; }
+#screen-today[data-daypart="evening"] > #today-below, #screen-today[data-daypart="night"] > #today-below { order: 4; }
+/* Quiet night view: Puppush, a breath and a note. Nothing about XP. */
+#screen-today[data-quiet="1"] > #today-grat,
+#screen-today[data-quiet="1"] > #today-plan,
+#screen-today[data-quiet="1"] > #today-below,
+#screen-today[data-quiet="1"] .xp-bar-wrap { display: none; }
+.quiet-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+.quiet-actions .btn-sm { align-self: center; width: auto; opacity: 0.8; }
+.xp-star-note { font-size: 11.5px; color: var(--ink-muted); margin-top: 6px; text-align: right; }
+.plan-tomorrow > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 32px; margin-bottom: 0; }
+.plan-tomorrow > summary::-webkit-details-marker { display: none; }
+.plan-tomorrow > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 0.2s; margin-right: 4px; }
+.plan-tomorrow[open] > summary::after { transform: rotate(-135deg); }
+.plan-tomorrow[open] > summary { margin-bottom: 6px; }
+/* My questions */
+.q-date-label { font-size: 12.5px; color: var(--ink-muted); }
+.q-list { margin-top: 12px; }
+.q-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--bg-well); border-radius: 12px; padding: 9px 12px; margin-bottom: 7px; }
+.q-row .btn { width: auto; flex-shrink: 0; }
+.q-check { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.4; color: var(--ink-primary); }
+.q-check input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: var(--accent-sage); }
+.q-text { overflow-wrap: anywhere; }
+.q-row.is-asked .q-text { color: var(--ink-muted); text-decoration: line-through; }
+/* Garden: gratitude lights */
+.garden-lights { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.garden-light { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: lightBreathe 4.5s ease-in-out infinite; }
+.garden-light::before { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #FFF3D0; box-shadow: 0 0 8px 4px var(--light-glow, rgba(246, 214, 140, 0.75)), 0 0 20px 9px var(--light-glow, rgba(246, 214, 140, 0.35)); }
+.garden-light[data-theme-id="people"] { --light-glow: rgba(244, 160, 150, 0.7); }
+.garden-light[data-theme-id="body"] { --light-glow: rgba(240, 190, 200, 0.7); }
+.garden-light[data-theme-id="home"] { --light-glow: rgba(246, 200, 130, 0.75); }
+.garden-light[data-theme-id="place"] { --light-glow: rgba(130, 210, 215, 0.7); }
+.garden-light[data-theme-id="spirit"] { --light-glow: rgba(190, 170, 240, 0.75); }
+.garden-light[data-theme-id="love"] { --light-glow: rgba(250, 150, 170, 0.7); }
+.garden-light[data-theme-id="self"] { --light-glow: rgba(160, 215, 180, 0.7); }
+.garden-light:focus-visible { outline: 2px solid #FFF3D0; outline-offset: 2px; border-radius: 50%; }
+@keyframes lightBreathe { 0%, 100% { opacity: 0.7; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .garden-light { animation: none; } }
+.garden-lights-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.garden-lights-line { font-size: 13px; color: var(--ink-body); line-height: 1.45; }
+
+/* Glowing Shore: a second painted backdrop for the Garden. The heron, surf light and wet-sand specks are drawn on the canvas. */
+.garden-canvas-wrap.is-shore { background: #131B4A url("./assets/garden/shore-backdrop.webp") 50% 100% / cover no-repeat; }
+.garden-canvas-wrap.is-shore .gi { filter: drop-shadow(0 5px 7px rgba(6, 10, 34, 0.4)) brightness(0.9) saturate(0.95); }
+.garden-canvas-wrap.is-shore .gi-gar_nika_tree { filter: brightness(0.8); }
+.garden-canvas-wrap #garden-life-canvas { z-index: 6; }
+.garden-look-row { margin-bottom: 12px; }
+.garden-body-note { font-size: 12.4px; color: var(--ink-muted); margin: -4px 0 10px; text-align: center; }
+
+/* Due date line under the greeting */
+.subtitle:has(+ .due-line) { margin-bottom: 0; }
+.due-line { font-size: 13px; font-weight: 600; color: var(--ink-primary); margin: 5px 0 12px; opacity: 0.85; }
+.today-sky .due-line { color: #5C4460; }
+[data-theme="dark"] .today-sky .due-line { color: #D5DCD9; }
+
+/* Baby names log */
+.n-count { font-size: 12.5px; color: var(--ink-muted); margin: 12px 0 0; }
+.n-row { align-items: center; }
+.n-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.n-name { font-family: var(--font-serif); font-size: 17px; color: var(--ink-primary); overflow-wrap: anywhere; }
+.n-note { font-size: 12.5px; line-height: 1.35; color: var(--ink-muted); overflow-wrap: anywhere; }
+.n-fav-btn { background: none; border: 0; padding: 6px; margin: -6px 0 -6px -6px; color: var(--ink-muted); cursor: pointer; flex-shrink: 0; display: flex; border-radius: 10px; }
+.n-row.is-fav .n-fav-btn { color: #D9A441; }
+
+/* Quiet Pairs */
+.pairs-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin: 12px 0; }
+.pair-card { aspect-ratio: 1 / 1.08; border: 0; border-radius: 14px; background: linear-gradient(160deg, #6E5A8C, #4A4369); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: transform 0.15s ease, background 0.2s ease; }
+.pair-card:active { transform: scale(0.96); }
+.pair-card.is-up { background: var(--bg-well); box-shadow: inset 0 0 0 1.5px rgba(125, 154, 130, 0.35); }
+.pair-card.is-matched { opacity: 0.78; cursor: default; box-shadow: inset 0 0 0 2px rgba(230, 194, 128, 0.75); }
+.pair-back { width: 14px; height: 14px; border-radius: 50%; background: #E6C280; opacity: 0.75; box-shadow: 5px -3px 0 0 #4A4369 inset; }
+.pairs-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink-muted); }
+@media (prefers-reduced-motion: reduce) { .pair-card { transition: none; } }
