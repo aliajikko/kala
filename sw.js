@@ -1,4 +1,4 @@
-const CACHE = "kala-v20";
+const CACHE = "kala-v21";
 // Puppush sprite sheets live in their own cache so an app update does not download them again.
 // Bump CLIPS_VERSION at the top of build.py whenever a sheet changes under the same file name.
 const CLIPS = "kala-clips-1";
@@ -12,6 +12,7 @@ const ASSETS = [
   "./js/state.js",
   "./js/puppush.js",
   "./js/games-sanctuary.js",
+  "./js/heron.js",
   "./js/sync.js",
   "./js/app.js",
   "./apple-touch-icon.png",
@@ -90,6 +91,7 @@ const ASSETS = [
   "./assets/garden/nika-banyan.svg",
   "./assets/garden/paper-lanterns.svg",
   "./assets/garden/sage-cushion.svg",
+  "./assets/garden/shore-backdrop.webp",
   "./assets/sky/sky-sunset.webp",
   "./assets/puppush/puppush-awake.svg",
   "./assets/puppush/puppush-crown.svg",
@@ -124,7 +126,7 @@ self.addEventListener("fetch", e => {
       );
       return;
     }
-    if (url.pathname.includes("/assets/puppush-clips/") && url.pathname.endsWith(".webp")) {
+    if ((url.pathname.includes("/assets/puppush-clips/") || url.pathname.includes("/assets/garden-life/")) && url.pathname.endsWith(".webp")) {
       e.respondWith(caches.open(CLIPS).then(c => c.match(e.request).then(r => r || fetch(e.request).then(res => {
         if (res.ok) c.put(e.request, res.clone());
         return res;
