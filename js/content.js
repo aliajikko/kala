@@ -5,10 +5,10 @@
 
 window.KALA_CONTENT = {
   growthStages: [
-    { id: "kitten", label: "Baby Kitten Puppush", minXp: 0, nextXp: 1450, note: "Tiny, bouncy, and curious — every small rhythm helps him grow!" },
-    { id: "toddler", label: "Toddler Kitten Puppush", minXp: 1450, nextXp: 3500, note: "Fluffy cheeks and playful pounces — he's growing right alongside your baby." },
-    { id: "teen", label: "Teen Cat Puppush", minXp: 3500, nextXp: 6000, note: "His sturdy chest mane and long plume tail are filling out!" },
-    { id: "adult", label: "Adult Male Puppush", minXp: 6000, nextXp: 6000, note: "Full-grown, plush, and watching over you and your Moonlight Garden." }
+    { id: "kitten", label: "Baby Kitten Puppush", minXp: 0, nextXp: 900, note: "Tiny, bouncy, and curious — every small rhythm helps him grow!" },
+    { id: "toddler", label: "Toddler Kitten Puppush", minXp: 900, nextXp: 2400, note: "Fluffy cheeks and playful pounces — he's growing right alongside your baby." },
+    { id: "teen", label: "Teen Cat Puppush", minXp: 2400, nextXp: 4500, note: "His sturdy chest mane and long plume tail are filling out!" },
+    { id: "adult", label: "Adult Male Puppush", minXp: 4500, nextXp: 4500, note: "Full-grown, plush, and watching over you and your Moonlight Garden." }
   ],
 
   phases: [
@@ -208,7 +208,12 @@ window.KALA_CONTENT = {
     "Touch a real plant leaf or water one of your favorite plants.",
     "Play one favorite song and sway softly in the living room.",
     "Close your eyes and picture Puppush curled up purring on your lap.",
-    "Eat a favorite snack slowly — no phone scrolling, just taste it."
+    "Eat a favorite snack slowly — no phone scrolling, just taste it.",
+    "Sit by a window with a cool drink and watch the sky for five minutes.",
+    "Look through five old photos that make you smile.",
+    "Rub lotion slowly into your hands and notice the scent.",
+    "Write one line to the baby, just between the two of you.",
+    "Play a round of Quiet Pairs with Puppush."
   ],
 
   /* Gratitude space: six themes, and the keepsake reflections (wording is fixed) */
@@ -245,7 +250,11 @@ window.KALA_CONTENT = {
     { id: "n_cup_2", zone: "Cupboards & Storage", window: "Feb – Mar", text: "Pick our favorite cupboard styles & storage layout", together: true, done: false },
     { id: "n_cup_3", zone: "Cupboards & Storage", window: "Mar – Apr", text: "Order and set up the new cupboards", together: true, done: false },
     { id: "n_bed_1", zone: "Bedroom (Co-Sleeping)", window: "Apr – May", text: "Clear and organize the bedside area for safe, cozy co-sleeping", together: true, done: false },
-    { id: "n_bed_2", zone: "Bedroom (Co-Sleeping)", window: "May", text: "Wash and fold baby's first soft outfits into the new cupboard", together: false, done: false }
+    { id: "n_bed_2", zone: "Bedroom (Co-Sleeping)", window: "May", text: "Wash and fold baby's first soft outfits into the new cupboard", together: false, done: false },
+    { id: "n_bag_1", zone: "Hospital Bag", window: "Apr – May", text: "Pack your own bag: soft clothes, toiletries, a long charger (10 min)", together: false, done: false },
+    { id: "n_bag_2", zone: "Hospital Bag", window: "Apr – May", text: "Pack baby's bag: first outfits, a blanket, nappies", together: false, done: false },
+    { id: "n_bag_3", zone: "Hospital Bag", window: "May", text: "Put the papers in one folder and keep it with the bags by the door", together: true, done: false },
+    { id: "n_day_1", zone: "The Day Itself", window: "May", text: "Agree who we call first and how we get to the hospital", together: true, done: false }
   ],
 
   /* Custom-Crafted Boutique Items (Zero Emojis — Custom SVG Art in getBoutiqueArt) */

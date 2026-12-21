@@ -283,7 +283,8 @@ window.PuppushRig = (() => {
       stage = window.KalaState ? window.KalaState.getPuppushStage().id : "kitten",
       respectSchedule = true,
       action = "idle",
-      allowClip = false
+      allowClip = false,
+      alwaysPainted = false // Garden: never the drawn cat. A body garment is put away there (it is cut for the drawn torso)
     } = opts;
 
     const isSleeping = mood === "sleep" || (respectSchedule && sched.sleeping);
@@ -404,15 +405,18 @@ window.PuppushRig = (() => {
 
     /* Painted Puppush, used only in the large hero slots (allowClip). The drawn Puppush stays when:
        - the sprite sheet has not loaded yet (it swaps in when it has), or
-       - he wears a body garment (those are cut for the drawn torso), or
-       - he is asleep and wearing anything (closed eyes give nothing to anchor an outfit to). */
+       - he is awake and wears a body garment (those are cut for the drawn torso).
+       Asleep he is always the painted cat, and whatever he wears is put away until he wakes,
+       the same as while he acts. Before 2026-12-21 a sleeping Puppush with any accessory fell
+       back to the drawn cat, which made the old look return every night. */
     const wearsAnything = Boolean(headAcc || eyesAcc || neckAcc || bodyAcc || auraAcc);
     const clipBase = isSleeping ? "sleep" : "idle";
-    const clipReady = allowClip && !compact && !bodyAcc && !(isSleeping && wearsAnything)
+    const drawnForOutfit = !isSleeping && Boolean(bodyAcc) && !alwaysPainted;
+    const clipReady = allowClip && !compact && !drawnForOutfit
       ? readySheet(stage, clipBase, true)
       : null;
     if (clipReady) {
-      const needsOverlay = wearsAnything || Boolean(floatingStar);
+      const needsOverlay = !isSleeping && (wearsAnything || Boolean(floatingStar));
       const overlay = needsOverlay
         ? clipOutfitOverlay(clipAnchors[stage], {
             head: headAccMarkup,

@@ -70,7 +70,7 @@ window.KalaExperiences = (() => {
           <div style="text-align:center;padding:12px 4px;">
             <div style="width:140px;height:125px;margin:0 auto;">${window.PuppushRig.renderSVG({ mood: "star", equipped: window.KalaState.get().economy.equippedPuppush })}</div>
             <h2 class="hero-greeting" style="font-size:22px;">Beautifully Done</h2>
-            <p class="subtitle">${ritual.xp > 0 ? `You finished ${ritual.title} and earned +${ritual.xp} XP and +${ritual.coins} Moonbeams.` : `You finished ${ritual.title}. That is a full day of movement.`}</p>
+            <p class="subtitle">${ritual.xp > 0 ? `You finished ${ritual.title} and earned +${kalaXp(ritual.xp)} XP and +${ritual.coins} Moonbeams.` : `You finished ${ritual.title}. That is a full day of movement.`}</p>
             <button class="btn btn-primary" onclick="KalaUI.closeModal()">Back to Move</button>
           </div>`;
         return;
@@ -188,6 +188,17 @@ window.KalaExperiences = (() => {
     let score = 0, sessionCoins = 0, frame = 0, isGameOver = false;
     /* Three bumps per run: touching a toadstool costs one, the third ends the run */
     const BUMPS_PER_RUN = 3;
+    /* The run starts gently. Once she has earned ten Moonbeams in a run it moves faster. */
+    const SPEED_BASE = 3.1, SPEED_FAST = 4.0, FAST_AFTER_MOONBEAMS = 10;
+    let speed = SPEED_BASE, fastTold = false, obstacleCount = 0;
+    /* Four things to get past. hw is half the width that counts, h how high he must clear.
+       The cloud floats: it only catches him part-way up a jump, so he can stay low or go right over. */
+    const OBSTACLE_KINDS = {
+      toadstool: { hw: 7, h: 8 },
+      log: { hw: 15, h: 7 },
+      thistle: { hw: 5, h: 19 },
+      cloud: { hw: 13, y: 132, float: true }
+    };
     let bumpsLeft = BUMPS_PER_RUN, safeFrames = 0;
     let stars = Array.from({ length: 26 }, () => ({ x: Math.random() * 420, y: Math.random() * 140, r: 0.8 + Math.random() * 1.4 }));
     let obstacles = [], collectibles = [], particles = [];
@@ -197,6 +208,7 @@ window.KalaExperiences = (() => {
       catY = 182; catVy = 0; grounded = true; landSquash = 0; crouchFrame = 0; airJumpUsed = false;
       score = 0; sessionCoins = 0; frame = 0; isGameOver = false;
       bumpsLeft = BUMPS_PER_RUN; safeFrames = 0;
+      speed = SPEED_BASE; fastTold = false; obstacleCount = 0;
       obstacles = []; collectibles = []; particles = [];
       scoreEl.textContent = "0";
       mbProgEl.textContent = mbLabel();
@@ -366,7 +378,17 @@ window.KalaExperiences = (() => {
       ctx.fillStyle = "#7D9A82"; ctx.fillRect(0, 198, 420, 3);
 
       if (!isGameOver) {
-        if (frame > 150 && frame % 150 === 0) obstacles.push({ x: 440, r: 10 + Math.random() * 3 });
+        /* Ease into the faster pace so it never jumps suddenly */
+        const target = sessionCoins >= FAST_AFTER_MOONBEAMS ? SPEED_FAST : SPEED_BASE;
+        if (speed < target) speed = Math.min(target, speed + 0.004);
+        if (sessionCoins >= FAST_AFTER_MOONBEAMS && !fastTold) { fastTold = true; window.KalaUI.showToast("Ten Moonbeams. Puppush picks up the pace"); }
+        if (frame > 150 && frame % 150 === 0) {
+          /* The first two are always toadstools, then the others join in */
+          obstacleCount++;
+          const roll = Math.random();
+          const kind = obstacleCount <= 2 ? "toadstool" : roll < 0.34 ? "toadstool" : roll < 0.58 ? "log" : roll < 0.8 ? "thistle" : "cloud";
+          obstacles.push({ x: 440, kind, r: 10 + Math.random() * 3 });
+        }
         if (frame % 54 === 0) collectibles.push({ x: 440, y: 110 + Math.random() * 58, taken: false });
 
         if (!grounded) {
@@ -377,10 +399,39 @@ window.KalaExperiences = (() => {
       }
 
       obstacles.forEach(o => {
-        if (!isGameOver) o.x -= 3.1;
-        ctx.fillStyle = "#C96B4B"; ctx.beginPath(); ctx.arc(o.x, 196, o.r, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = "#F7F3EC"; ctx.fillRect(o.x - 4, 194, 8, 6);
-        if (!isGameOver && !o.hit && safeFrames === 0 && Math.abs(o.x - 86) < 13 && catY > 174) {
+        if (!isGameOver) o.x -= speed;
+        const K = OBSTACLE_KINDS[o.kind] || OBSTACLE_KINDS.toadstool;
+        if (o.kind === "log") {
+          ctx.fillStyle = "#7A5238"; ctx.beginPath(); ctx.roundRect(o.x - 19, 187, 38, 12, 6); ctx.fill();
+          ctx.fillStyle = "#C9A27E"; ctx.beginPath(); ctx.ellipse(o.x + 17, 193, 3.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#8E6446"; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(o.x + 17, 193, 1.6, 3, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "#7D9A82"; ctx.beginPath(); ctx.ellipse(o.x - 6, 187, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (o.kind === "thistle") {
+          ctx.strokeStyle = "#5E8A6A"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(o.x, 199); ctx.lineTo(o.x, 178); ctx.stroke();
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(o.x, 190); ctx.lineTo(o.x - 6, 185); ctx.moveTo(o.x, 186); ctx.lineTo(o.x + 6, 181); ctx.stroke();
+          ctx.fillStyle = "#B59AD6"; ctx.beginPath(); ctx.arc(o.x, 174, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#D9C6F0"; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let s = 0; s < 5; s++) { const a = -Math.PI * (0.15 + 0.175 * s); ctx.moveTo(o.x + Math.cos(a) * 4, 174 + Math.sin(a) * 4); ctx.lineTo(o.x + Math.cos(a) * 9, 174 + Math.sin(a) * 9); }
+          ctx.stroke();
+        } else if (o.kind === "cloud") {
+          const cy = K.y + Math.sin((frame + o.r * 20) / 22) * 2.5;
+          o.cy = cy;
+          ctx.fillStyle = "rgba(196, 204, 228, 0.92)";
+          ctx.beginPath(); ctx.arc(o.x - 8, cy + 2, 7, 0, Math.PI * 2); ctx.arc(o.x, cy - 3, 9, 0, Math.PI * 2); ctx.arc(o.x + 9, cy + 2, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(o.x - 9, cy + 1, 19, 8);
+          ctx.strokeStyle = "rgba(150, 215, 255, 0.8)"; ctx.lineWidth = 1.3; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(o.x - 6, cy + 12); ctx.lineTo(o.x - 7.5, cy + 16); ctx.moveTo(o.x + 1, cy + 12); ctx.lineTo(o.x - 0.5, cy + 16); ctx.moveTo(o.x + 7, cy + 12); ctx.lineTo(o.x + 5.5, cy + 16); ctx.stroke();
+        } else {
+          ctx.fillStyle = "#C96B4B"; ctx.beginPath(); ctx.arc(o.x, 196, o.r, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = "#F7F3EC"; ctx.fillRect(o.x - 4, 194, 8, 6);
+        }
+        /* He stands at x 86 with his feet at catY (182 on the ground, less while in the air) */
+        const near = Math.abs(o.x - 86) < K.hw + 6;
+        const touching = K.float ? Math.abs((catY - 12) - (o.cy || K.y)) < 22 : catY > 182 - K.h;
+        if (!isGameOver && !o.hit && safeFrames === 0 && near && touching) {
           o.hit = true;
           bumpsLeft--;
           safeFrames = 50;
@@ -391,7 +442,7 @@ window.KalaExperiences = (() => {
       obstacles = obstacles.filter(o => o.x > -30);
 
       collectibles.forEach(c => {
-        if (!isGameOver) c.x -= 3.1;
+        if (!isGameOver) c.x -= speed;
         if (!c.taken) {
           ctx.fillStyle = "#E6C280"; ctx.beginPath(); ctx.arc(c.x, c.y, 7, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#FFFDF8"; ctx.beginPath(); ctx.arc(c.x - 2, c.y - 2, 2.2, 0, Math.PI * 2); ctx.fill();
@@ -403,7 +454,7 @@ window.KalaExperiences = (() => {
               sessionCoins++;
               const xpNow = score % STARS_PER_XP === 0 ? 1 : 0;
               window.KalaState.awardProgress(xpNow, 1, "Moonlight Hop");
-              if (xpNow) window.KalaUI.showToast(`${score} stars caught · +1 XP`);
+              if (xpNow) window.KalaUI.showToast(`${score} stars caught · +${kalaXp(1)} XP`);
             }
             mbProgEl.textContent = mbLabel();
             window.KalaAudio.chime([659.25, 880]);
@@ -620,7 +671,7 @@ window.KalaExperiences = (() => {
       <div style="display:flex;gap:8px;">
         <button class="btn btn-ghost btn-sm" id="sketch-undo" style="flex:1;">Undo</button>
         <button class="btn btn-ghost btn-sm" id="sketch-clear" style="flex:1;">Clear</button>
-        <button class="btn btn-primary btn-sm" id="sketch-save" style="flex:1.4;">Save Art (+5 XP)</button>
+        <button class="btn btn-primary btn-sm" id="sketch-save" style="flex:1.4;">Save Art (+${kalaXp(5)} XP)</button>
       </div>`;
     modal.classList.add("open");
 
@@ -722,7 +773,7 @@ window.KalaExperiences = (() => {
       a.click();
       window.KalaState.awardProgress(5, 5, "Filled your cup with art");
       window.KalaAudio.chime();
-      window.KalaUI.showToast("Artwork saved · +5 XP & +5 Moonbeams");
+      window.KalaUI.showToast(`Artwork saved · +${kalaXp(5)} XP & +5 Moonbeams`);
     };
   }
 
@@ -741,7 +792,7 @@ window.KalaExperiences = (() => {
           </div>
         </div>
         <div id="breath-cue" style="font-family:var(--font-serif);font-size:20px;color:var(--accent-violet);margin-bottom:14px;">Inhale softly...</div>
-        <button class="btn btn-violet" id="breath-finish-btn">I feel a little steadier (+2 XP)</button>
+        <button class="btn btn-violet" id="breath-finish-btn">I feel a little steadier (+${kalaXp(2)} XP)</button>
       </div>`;
     modal.classList.add("open");
 
@@ -771,7 +822,7 @@ window.KalaExperiences = (() => {
       window.KalaState.awardProgress(2, 2, "Calm breath");
       window.KalaAudio.purr();
       window.KalaUI.closeModal();
-      window.KalaUI.showToast("Puppush is proud of you · +2 XP");
+      window.KalaUI.showToast(`Puppush is proud of you · +${kalaXp(2)} XP`);
     };
   }
 

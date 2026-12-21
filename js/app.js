@@ -13,6 +13,12 @@ window.KalaUI = (() => {
   /* Unsaved gratitude line and theme. Every save re-renders the screen, so the
      draft is held here and put back on each render. */
   let gratDraft = null;
+  let planDrafts = { today: "", tomorrow: "" };
+  let planDraftDay = null;
+  let planTomorrowOpen = null; // null follows the time of day
+  let nightShowAll = false; // she asked to see the whole of Today during the quiet hours
+  let questionDraft = "";
+  let nameDraft = "", nameNoteDraft = "";
   /* Whether she opened "Today so far". Kept here so a re-render does not close it. */
   let todayMoreOpen = false;
   /* Choices in the open movement sheet: { type, minutes } */
@@ -65,6 +71,9 @@ window.KalaUI = (() => {
         pendingCoach = null;
         if (done.give > 0) { window.KalaState.reserveMovementXp(done.give); window.KalaState.save(); }
       }
+      if (e.detail?.newStars > 0) {
+        setTimeout(() => showToast(`A new star is lit in your garden · +${e.detail.newStars * window.KalaState.STAR_MOONBEAMS} Moonbeams`, 4200), 3200);
+      }
       if (e.detail?.evolved) {
         const stg = window.KalaState.getPuppushStage();
         showToast(`Puppush grew into ${stg.label}!`, 4500);
@@ -76,7 +85,8 @@ window.KalaUI = (() => {
   }
 
   function applyTheme() {
-    document.documentElement.setAttribute("data-theme", window.KalaState.get().settings.theme === "dark" ? "dark" : "light");
+    /* The quiet night view always uses the dark look, whatever her daytime choice is */
+    document.documentElement.setAttribute("data-theme", (window.KalaState.get().settings.theme === "dark" || nightQuietOn()) ? "dark" : "light");
   }
 
   function renderNav() {
@@ -128,9 +138,23 @@ window.KalaUI = (() => {
 
   function getGreeting() {
     const h = new Date().getHours();
+    if (h >= 23 || h < 4) return "Good Night";
     if (h < 12) return "Good Morning";
     if (h < 17) return "Good Afternoon";
     return "Good Evening";
+  }
+
+  /* Today is laid out by the time of day. Morning and afternoon lead with the plan and the
+     next step. Evening leads with gratitude and tomorrow's plan. Night (the hours Puppush
+     sleeps, 23:00 to 06:00) is the quiet view when she has it switched on. */
+  function getDayPart() {
+    const h = new Date().getHours();
+    if (h >= 23 || h < 6) return "night";
+    if (h < 17) return "day";
+    return "evening";
+  }
+  function nightQuietOn() {
+    return getDayPart() === "night" && window.KalaState.get().settings.nightQuiet === true;
   }
 
   /* Sky for the Today header. Same hour boundaries as getGreeting, plus night for the
@@ -162,15 +186,15 @@ window.KalaUI = (() => {
 
   function movementToast(give, wanted) {
     if (give <= 0) return "Logged. That is a full day of movement, so no more points today.";
-    if (give < wanted) return `Logged · +${give} XP. That is a full day of movement.`;
-    return `Logged · +${give} XP`;
+    if (give < wanted) return `Logged · +${kalaXp(give)} XP. That is a full day of movement.`;
+    return `Logged · +${kalaXp(give)} XP`;
   }
 
   /* Water and vitamin: one code path each, shared by every button that logs them */
   function logWaterQuick() {
     const res = window.KalaState.logWaterGlass();
     window.KalaAudio.waterPlink();
-    showToast(res.bonus ? "2000 ml reached · +1 XP and a +5 XP bonus" : `${res.ml} ml today · +1 XP`);
+    showToast(res.bonus ? `2000 ml reached · +${kalaXp(1)} XP and a +${kalaXp(5)} XP bonus` : `${res.ml} ml today · +${kalaXp(1)} XP`);
   }
 
   function logVitaminQuick() {
@@ -179,7 +203,7 @@ window.KalaUI = (() => {
       log.vitaminTaken = true;
       window.KalaState.awardProgress(2, 2, "Daily Vitamin");
       window.KalaAudio.chime();
-      showToast("Daily vitamin logged · +2 XP");
+      showToast(`Daily vitamin logged · +${kalaXp(2)} XP`);
     } else showToast("Already logged today");
   }
 
@@ -262,14 +286,25 @@ window.KalaUI = (() => {
 
     /* Three holders. The gratitude holder is left alone while she is typing in it,
        so a re-render never takes the keyboard away. */
-    if (!document.getElementById("today-above")) {
-      el.innerHTML = `<div id="today-above"></div><div id="today-grat" class="card card-sage today-grat"></div><div id="today-below"></div>`;
+    const dayPart = getDayPart();
+    const typingEl = document.activeElement;
+    const typingOnToday = Boolean(typingEl) && el.contains(typingEl) && /^(INPUT|TEXTAREA)$/.test(typingEl.tagName);
+    if (dayPart !== "night") nightShowAll = false;
+    /* The quiet view never closes over a card she is typing in */
+    const quiet = nightQuietOn() && !nightShowAll && !typingOnToday;
+    el.dataset.daypart = dayPart;
+    el.dataset.quiet = quiet ? "1" : "0";
+    applyTheme();
+
+    if (!document.getElementById("today-above") || !document.getElementById("today-plan")) {
+      el.innerHTML = `<div id="today-above"></div><div id="today-grat" class="card card-sage today-grat"></div><div id="today-plan" class="card today-plan"></div><div id="today-below"></div>`;
     }
 
     document.getElementById("today-above").innerHTML = `
       <div class="today-sky" data-sky="${getSkyPhase()}">
         <h1 class="hero-greeting">${getGreeting()}</h1>
         <p class="subtitle">${lc.phase.label} · ${lc.isPostpartum ? lc.badge : `${lc.daysLeft} days to go`}</p>
+        ${lc.isPostpartum ? "" : `<p class="due-line">${lc.badge} · Due ${escapeHtml(lc.dueLabel)}</p>`}
       </div>
 
       <div class="puppush-stage" id="today-pup-stage">
@@ -277,21 +312,39 @@ window.KalaUI = (() => {
           ${window.PuppushRig.renderSVG({ mood: pupMood, equipped: st.economy.equippedPuppush, stage: pupStage.id , allowClip: true })}
         </div>
         <div class="puppush-bubble">${pupSpeech}</div>
+        ${quiet ? `
+        <div class="quiet-actions">
+          <button class="btn btn-violet" id="quiet-breathe-btn">Breathe with Puppush for a minute</button>
+          <button class="btn btn-ghost" id="quiet-note-btn">Read a gentle note</button>
+          <button class="btn btn-ghost btn-sm" id="quiet-all-btn">Show me the rest of today</button>
+        </div>` : ""}
         <div class="xp-bar-wrap">
+          ${window.KalaState.xpBoostActive() ? `<div class="xp-boost-note"><span class="badge badge-gold">Double XP</span><span>Counts twice until 31 December</span></div>` : ""}
           <div class="xp-bar-meta">
             <span>${pupStage.label}</span>
             <span>${pupStage.toNext > 0 ? `${pupStage.xp} XP · ${pupStage.toNext} XP to grow` : `${pupStage.xp} XP · Fully Grown`}</span>
           </div>
           <div class="xp-track"><div class="xp-fill" style="width:${pupStage.pct}%;"></div></div>
+          <div class="xp-star-note">Next garden star in ${window.KalaState.xpToNextStar()} XP</div>
         </div>
       </div>`;
 
+    if (quiet) {
+      document.getElementById("quiet-breathe-btn").onclick = () => window.KalaExperiences.openBreatheModal();
+      document.getElementById("quiet-note-btn").onclick = () => {
+        const note = window.KalaState.drawSurpriseNote();
+        if (note) showToast(note.text, 9000);
+      };
+      document.getElementById("quiet-all-btn").onclick = () => { nightShowAll = true; renderToday(); };
+    }
+
     renderTodayGratitude();
+    renderTodayPlan();
 
     const stepBtnLabel = step.action === "breathe" ? "Start 60-Sec Breathe"
       : step.action === "coach_bands" ? "Open Guided Coach"
       : step.action === "cook" ? "Log a meal"
-      : stepXp > 0 ? `Mark Done · +${stepXp} XP` : "Mark Done";
+      : stepXp > 0 ? `Mark Done · +${kalaXp(stepXp)} XP` : "Mark Done";
 
     document.getElementById("today-below").innerHTML = `
       <div class="today-block">
@@ -321,7 +374,7 @@ window.KalaUI = (() => {
         <button class="quick-tile" id="quick-water">
           <div class="quick-tile-top">
             ${ICONS.water}
-            <span class="badge badge-gold">+1 XP</span>
+            <span class="badge badge-gold">+${kalaXp(1)} XP</span>
           </div>
           <div class="quick-tile-title">Water</div>
           <div class="quick-tile-meta">${log.waterGlasses} of 8 glasses</div>
@@ -330,7 +383,7 @@ window.KalaUI = (() => {
         <button class="quick-tile" id="quick-vitamin">
           <div class="quick-tile-top">
             ${ICONS.leaf}
-            <span class="badge ${log.vitaminTaken ? "badge-sage" : "badge-gold"}">${log.vitaminTaken ? "Taken" : "+2 XP"}</span>
+            <span class="badge ${log.vitaminTaken ? "badge-sage" : "badge-gold"}">${log.vitaminTaken ? "Taken" : `+${kalaXp(2)} XP`}</span>
           </div>
           <div class="quick-tile-title">Vitamin</div>
           <div class="quick-tile-meta">${log.vitaminTaken ? "Done today" : "Tap when taken"}</div>
@@ -414,13 +467,13 @@ window.KalaUI = (() => {
           const give = window.KalaState.awardMovement(step.xp, "Movement");
           window.KalaAudio.chime();
           window.PuppushRig.triggerAnimation(document.getElementById("today-pup-wrap"), "hop");
-          showToast(give === step.xp ? `That's enough for right now · +${give} XP` : movementToast(give, step.xp), give > 0 ? 3000 : 4200);
+          showToast(give === step.xp ? `That's enough for right now · +${kalaXp(give)} XP` : movementToast(give, step.xp), give > 0 ? 3000 : 4200);
           return;
         }
         window.KalaState.awardProgress(step.xp, step.coins, step.title);
         window.KalaAudio.chime();
         window.PuppushRig.triggerAnimation(document.getElementById("today-pup-wrap"), "hop");
-        showToast(`That's enough for right now · +${step.xp} XP`);
+        showToast(`That's enough for right now · +${kalaXp(step.xp)} XP`);
       };
     }
 
@@ -512,10 +565,110 @@ window.KalaUI = (() => {
       } else {
         state.gratitude.unshift({ date: day, text, theme });
         window.KalaState.awardProgress(3, 3, "Gratitude");
-        showToast("Kept in your keepsake · +3 XP");
+        showToast(`Kept in your keepsake · +${kalaXp(3)} XP`);
         if (window.PuppushRig && window.PuppushRig.queueAction) window.PuppushRig.queueAction("play");
       }
     };
+  }
+
+  /* My plan. One or two things for today and for tomorrow. A thing she has given thirty
+     minutes earns PLAN_XP. Nothing is shown as missed. Like the gratitude line, the card
+     has its own holder and is left alone while she is typing in it. */
+  function renderTodayPlan() {
+    const host = document.getElementById("today-plan");
+    if (!host) return;
+    const KS = window.KalaState;
+    const days = { today: KS.planDayKey(0), tomorrow: KS.planDayKey(1) };
+    const yesterday = KS.planDayKey(-1);
+    const dayTurned = planDraftDay !== days.today;
+    if (dayTurned) { planDrafts = { today: "", tomorrow: "" }; planDraftDay = days.today; }
+
+    const active = document.activeElement;
+    const typing = Boolean(active) && host.contains(active) && active.classList.contains("plan-input");
+    if (typing && !dayTurned) return;
+
+    const max = KS.PLAN_MAX_PER_DAY;
+    const todayList = KS.getPlans(days.today);
+    const carry = todayList.length < max
+      ? KS.getPlans(yesterday).map((it, i) => ({ it, i })).filter(x => !x.it.done)
+      : [];
+
+    /* Tomorrow is open in the evening and at night, folded earlier in the day, until she opens or folds it herself */
+    const tomorrowOpen = planTomorrowOpen === null ? getDayPart() !== "day" : planTomorrowOpen;
+    const rowsFor = (which) => KS.getPlans(days[which]).map((it, i) => `
+        <div class="plan-row ${it.done ? "is-done" : ""}">
+          <div class="plan-text">${escapeHtml(it.text)}</div>
+          <div class="plan-row-actions">
+            ${it.done
+              ? `<span class="badge badge-sage">Thirty minutes given</span>`
+              : `${which === "today" ? `<button type="button" class="btn btn-sage btn-sm plan-done-btn" data-which="${which}" data-i="${i}">I gave this 30 minutes · +${kalaXp(KS.PLAN_XP)} XP</button>` : ""}
+                 <button type="button" class="btn btn-ghost btn-sm plan-remove-btn" data-which="${which}" data-i="${i}" aria-label="Remove ${escapeHtml(it.text)}">Remove</button>`}
+          </div>
+        </div>`).join("");
+
+    const addFor = (which, placeholder) => KS.getPlans(days[which]).length < max ? `
+        <div class="grat-line plan-add">
+          <input type="text" class="input-field plan-input" data-which="${which}" maxlength="${KS.PLAN_TEXT_MAX}" placeholder="${placeholder}" autocomplete="off" aria-label="${placeholder}">
+          <button type="button" class="btn btn-ghost btn-sm plan-add-btn" data-which="${which}">Add</button>
+        </div>` : "";
+
+    host.innerHTML = `
+      <div class="grat-title">My plan</div>
+      <p class="plan-helper">One or two things that matter to you. Thirty minutes on one is plenty.</p>
+      <div class="plan-section">
+        <div class="plan-label">Today</div>
+        ${rowsFor("today")}
+        ${carry.map(x => `
+        <div class="plan-row plan-carry">
+          <div class="plan-text">${escapeHtml(x.it.text)}</div>
+          <div class="plan-row-actions"><button type="button" class="btn btn-ghost btn-sm plan-carry-btn" data-i="${x.i}">Bring to today</button></div>
+        </div>`).join("")}
+        ${addFor("today", "Something for today")}
+      </div>
+      <details class="plan-section plan-tomorrow" id="plan-tomorrow" ${tomorrowOpen ? "open" : ""}>
+        <summary class="plan-label">Tomorrow${KS.getPlans(days.tomorrow).length ? ` · ${KS.getPlans(days.tomorrow).length} planned` : ""}</summary>
+        ${rowsFor("tomorrow")}
+        ${addFor("tomorrow", "Something for tomorrow")}
+      </details>`;
+    /* Remember only her own tap. The toggle event also fires when the card is drawn open. */
+    host.querySelector("#plan-tomorrow > summary").onclick = () => { planTomorrowOpen = !host.querySelector("#plan-tomorrow").open; };
+
+    host.querySelectorAll(".plan-input").forEach(inp => {
+      const which = inp.dataset.which;
+      inp.value = planDrafts[which] || "";
+      inp.oninput = () => { planDrafts[which] = inp.value; };
+      inp.onkeydown = e => {
+        if (e.key === "Enter") { e.preventDefault(); host.querySelector(`.plan-add-btn[data-which="${which}"]`).click(); }
+      };
+    });
+    host.querySelectorAll(".plan-add-btn").forEach(btn => {
+      btn.onclick = () => {
+        const which = btn.dataset.which;
+        const inp = host.querySelector(`.plan-input[data-which="${which}"]`);
+        const res = KS.addPlan(days[which], inp ? inp.value : "");
+        if (!res.ok) { showToast(res.msg); if (inp) inp.focus(); return; }
+        planDrafts[which] = "";
+        if (inp) inp.blur();
+        window.KalaAudio.waterPlink();
+        showToast(which === "today" ? "Added to today" : "Kept for tomorrow");
+        renderTodayPlan();
+      };
+    });
+    host.querySelectorAll(".plan-done-btn").forEach(btn => {
+      btn.onclick = () => {
+        if (!KS.completePlan(days[btn.dataset.which], Number(btn.dataset.i))) return;
+        window.KalaAudio.chime();
+        showToast(`Thirty minutes given · +${kalaXp(KS.PLAN_XP)} XP`);
+        if (window.PuppushRig && window.PuppushRig.queueAction) window.PuppushRig.queueAction("play");
+        renderTodayPlan();
+      };
+    });
+    host.querySelectorAll(".plan-remove-btn").forEach(btn => {
+      btn.onclick = () => { KS.removePlan(days[btn.dataset.which], Number(btn.dataset.i)); renderTodayPlan(); };
+    });
+    host.querySelectorAll(".plan-carry-btn").forEach(btn => {
+      btn.onclick = () => { KS.movePlan(yesterday, Number(btn.dataset.i), days.today); renderTodayPlan(); };
+    });
   }
 
   /* Cooking picker. Opened from the Nourish card and from the Today step. Pays per meal,
@@ -535,7 +688,7 @@ window.KalaUI = (() => {
         ${window.KALA_CONTENT.cookChoices.map(c => `
           <button type="button" class="choice-btn" data-cook-id="${c.id}">
             <span>${escapeHtml(c.label)}</span>
-            <span class="badge badge-gold">+${c.xp} XP</span>
+            <span class="badge badge-gold">+${kalaXp(c.xp)} XP</span>
           </button>`).join("")}
       </div>`;
 
@@ -549,7 +702,7 @@ window.KalaUI = (() => {
         log.cookLogs += 1;
         window.KalaState.awardProgress(choice.xp, choice.xp, "Cooking");
         window.KalaAudio.chime();
-        showToast(`Lovely. That counts · +${choice.xp} XP`);
+        showToast(`Lovely. That counts · +${kalaXp(choice.xp)} XP`);
       };
     });
     sheet.scrollTop = 0;
@@ -673,7 +826,7 @@ window.KalaUI = (() => {
           <div class="card card-sage">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <span class="badge badge-sage">${r.tag} · ${r.duration}</span>
-              <span class="badge badge-gold">${done ? "Done" : xpNow > 0 ? `+${xpNow} XP` : "For you"}</span>
+              <span class="badge badge-gold">${done ? "Done" : xpNow > 0 ? `+${kalaXp(xpNow)} XP` : "For you"}</span>
             </div>
             <div style="font-weight:600;font-size:16px;color:var(--ink-primary);margin-top:7px;">${r.title}</div>
             <div class="why-note"><strong>Why this helps:</strong> ${r.why}</div>
@@ -710,7 +863,7 @@ window.KalaUI = (() => {
           log.completedRituals.push(id);
           const give = window.KalaState.awardMovement(xp, "Movement");
           window.KalaAudio.chime();
-          showToast(give === xp ? `Lovely movement · +${give} XP` : movementToast(give, xp), give > 0 ? 3000 : 4200);
+          showToast(give === xp ? `Lovely movement · +${kalaXp(give)} XP` : movementToast(give, xp), give > 0 ? 3000 : 4200);
         }
       };
     });
@@ -724,7 +877,7 @@ window.KalaUI = (() => {
 
     el.innerHTML = `
       <h1 class="hero-greeting">Nourish & Hydrate</h1>
-      <p class="subtitle">Steady energy and cozy food you genuinely enjoy — 1 glass (250 ml) earns 1 XP, and hitting 2000 ml unlocks +5 bonus XP.</p>
+      <p class="subtitle">Steady energy and cozy food you genuinely enjoy — 1 glass (250 ml) earns ${kalaXp(1)} XP, and hitting 2000 ml unlocks +${kalaXp(5)} bonus XP.</p>
 
       <div class="card card-sage" style="text-align:center;">
         <div style="font-family:var(--font-serif);font-size:19px;color:var(--ink-primary);">Moon-Water Glass</div>
@@ -732,7 +885,7 @@ window.KalaUI = (() => {
         <div style="height:14px;border-radius:999px;background:var(--bg-well);overflow:hidden;margin:0 auto 14px;max-width:260px;">
           <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--accent-sage),#4F8C94);transition:width 0.4s var(--ease-calm);"></div>
         </div>
-        <button class="btn btn-primary" id="nourish-water-btn" style="max-width:250px;">Drink 250 ml · +1 XP</button>
+        <button class="btn btn-primary" id="nourish-water-btn" style="max-width:250px;">Drink 250 ml · +${kalaXp(1)} XP</button>
       </div>
 
       <h2 class="section-title">Gentle Fuel Ideas</h2>
@@ -743,7 +896,7 @@ window.KalaUI = (() => {
           <div class="card card-gold">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span class="badge badge-gold">${c.tag}</span>
-              <span class="badge badge-sage">+4 to +12 XP</span>
+              <span class="badge badge-sage">+${kalaXp(4)} to +${kalaXp(12)} XP</span>
             </div>
             <div style="font-weight:600;font-size:15.5px;color:var(--ink-primary);margin-top:6px;">${c.title}</div>
             <p style="font-size:13.2px;color:var(--ink-muted);margin:6px 0 10px;">${c.why}</p>
@@ -758,13 +911,13 @@ window.KalaUI = (() => {
           <div class="card card-gold">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span class="badge badge-gold">${c.tag}</span>
-              <span class="badge badge-sage">+${c.xp} XP</span>
+              <span class="badge badge-sage">+${kalaXp(c.xp)} XP</span>
             </div>
             <div style="font-weight:600;font-size:15.5px;color:var(--ink-primary);margin-top:6px;">${c.title}</div>
             <p style="font-size:13.2px;color:var(--ink-muted);margin:6px 0 10px;">${c.why}</p>
             ${done
               ? `<span class="badge badge-sage">Enjoyed today</span>`
-              : `<button class="btn btn-ghost btn-sm nourish-done-btn" data-id="${c.id}" data-xp="${c.xp}" data-coins="${c.coins}">Logged · +${c.xp} XP</button>`
+              : `<button class="btn btn-ghost btn-sm nourish-done-btn" data-id="${c.id}" data-xp="${c.xp}" data-coins="${c.coins}">Logged · +${kalaXp(c.xp)} XP</button>`
             }
           </div>`;
       }).join("")}`;
@@ -780,7 +933,7 @@ window.KalaUI = (() => {
           log.completedRituals.push(id);
           window.KalaState.awardProgress(xp, coins, "Nourish");
           window.KalaAudio.chime();
-          showToast(`Nourished! +${xp} XP`);
+          showToast(`Nourished! +${kalaXp(xp)} XP`);
         }
       };
     });
@@ -845,13 +998,31 @@ window.KalaUI = (() => {
           <div class="quick-tile-meta">Jump with Puppush (20m cap)</div>
         </button>
 
-        <button class="quick-tile" id="open-tide-pool">
+        <button class="quick-tile" id="open-pairs-game">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            ${ICONS.garden}
+            <span class="badge badge-sage">${(log.pairsEarned || 0) < PAIRS_EARN_PER_DAY ? `+${kalaXp(PAIRS_XP)} XP` : "For fun"}</span>
+          </div>
+          <div class="quick-tile-title">Quiet Pairs</div>
+          <div class="quick-tile-meta">Match the night garden cards</div>
+        </button>
+
+        <button class="quick-tile" id="open-questions">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             ${ICONS.wave}
-            <span class="badge badge-violet">Calm</span>
+            <span class="badge badge-violet">${openQuestionCount(st) ? `${openQuestionCount(st)} to ask` : "For the doctor"}</span>
           </div>
-          <div class="quick-tile-title">Tide Pool & Purrs</div>
-          <div class="quick-tile-meta">Ripples & pet Puppush</div>
+          <div class="quick-tile-title">My Questions</div>
+          <div class="quick-tile-meta">Keep them for the next appointment</div>
+        </button>
+
+        <button class="quick-tile" id="open-names">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            ${ICONS.leaf}
+            <span class="badge badge-gold">${(st.names || []).length ? `${st.names.length} ${st.names.length === 1 ? "name" : "names"}` : "Start a list"}</span>
+          </div>
+          <div class="quick-tile-title">Baby Names</div>
+          <div class="quick-tile-meta">Collect the ones you like</div>
         </button>
 
         <button class="quick-tile" id="open-sketch-pad">
@@ -866,7 +1037,7 @@ window.KalaUI = (() => {
         <button class="quick-tile" id="open-cup-spark">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             ${ICONS.cup}
-            <span class="badge badge-gold">${cupLeft ? "+3 XP" : "For you"}</span>
+            <span class="badge badge-gold">${cupLeft ? `+${kalaXp(3)} XP` : "For you"}</span>
           </div>
           <div class="quick-tile-title">Fill Your Cup</div>
           <div class="quick-tile-meta">${log.cupCard ? "Open today's card" : "Draw a 5-min joy spark"}</div>
@@ -893,7 +1064,7 @@ window.KalaUI = (() => {
         <div style="font-weight:600;color:var(--ink-primary);margin-bottom:6px;">Quiet Brain Dump</div>
         <textarea id="brain-dump-input" class="input-field" rows="3" placeholder="Unload any racing thoughts here so your head can rest..."></textarea>
         <div style="display:flex;justify-content:flex-end;margin-top:8px;">
-          <button class="btn btn-sage btn-sm" id="save-dump-btn">Unload & Save (+2 XP)</button>
+          <button class="btn btn-sage btn-sm" id="save-dump-btn">Unload & Save (+${kalaXp(2)} XP)</button>
         </div>
         <div id="brain-dump-list"></div>
       </div>`;
@@ -934,16 +1105,18 @@ window.KalaUI = (() => {
       if (!log.completedRituals.includes("poet_note_today")) {
         log.completedRituals.push("poet_note_today");
         window.KalaState.awardProgress(1, 1, "Pulled a Gentle Note");
-        showToast("A gentle note for your pocket · +1 XP");
+        showToast(`A gentle note for your pocket · +${kalaXp(1)} XP`);
       }
     };
 
     document.getElementById("sanc-breathe-btn").onclick = () => window.KalaExperiences.openBreatheModal();
     document.getElementById("sanc-next-card").onclick = () => { compassionIdx++; renderSanctuary(); };
     document.getElementById("open-hop-game").onclick = () => window.KalaExperiences.openMoonlightHop();
-    document.getElementById("open-tide-pool").onclick = () => window.KalaExperiences.openSensoryTidePool();
+    document.getElementById("open-questions").onclick = openQuestionsModal;
+    document.getElementById("open-names").onclick = openNamesModal;
     document.getElementById("open-sketch-pad").onclick = () => window.KalaExperiences.openSketchPad();
     document.getElementById("open-cup-spark").onclick = () => openCupModal();
+    document.getElementById("open-pairs-game").onclick = openPairsGame;
 
     document.getElementById("grat-keepsake-btn").onclick = () => openKeepsakeModal();
 
@@ -968,8 +1141,95 @@ window.KalaUI = (() => {
       inp.value = "";
       window.KalaState.awardProgress(2, 2, "Brain dump");
       window.KalaAudio.waterPlink();
-      showToast("Thoughts unloaded safely · +2 XP");
+      showToast(`Thoughts unloaded safely · +${kalaXp(2)} XP`);
     };
+  }
+
+  /* Quiet Pairs: a calm memory game. Twelve cards, six pairs, no timer and no way to lose.
+     Finishing a board earns a little, three boards a day at most. After that it is only for fun. */
+  const PAIRS_EARN_PER_DAY = 3, PAIRS_XP = 2, PAIRS_MOONBEAMS = 2;
+  const PAIR_ART = {
+    moon: `<path d="M17.5 14.5A7 7 0 0 1 9.5 6.5a7 7 0 1 0 8 8Z" fill="#E6C280"/>`,
+    star: `<path d="M12 4l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 9.500l5.2-.7L12 4Z" fill="#F2C48D"/>`,
+    leaf: `<path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14Z" fill="#7D9A82"/><path d="M5 19l9-9" stroke="#F7F3EC" stroke-width="1.3" fill="none" stroke-linecap="round"/>`,
+    wave: `<path d="M3 10c3-3 6-3 9 0s6 3 9 0M3 16c3-3 6-3 9 0s6 3 9 0" stroke="#6FB7C9" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+    paw: `<circle cx="7.500" cy="10" r="2" fill="#5C4460"/><circle cx="12" cy="7.500" r="2" fill="#5C4460"/><circle cx="16.500" cy="10" r="2" fill="#5C4460"/><path d="M12 12c-3 0-5 2.500-4.500 4.800.4 1.800 2.400 2 4.500 2s4.100-.2 4.500-2C17 14.500 15 12 12 12Z" fill="#5C4460"/>`,
+    flower: `<circle cx="12" cy="7" r="3" fill="#E7A6B8"/><circle cx="7" cy="11" r="3" fill="#E7A6B8"/><circle cx="17" cy="11" r="3" fill="#E7A6B8"/><circle cx="9" cy="16.500" r="3" fill="#E7A6B8"/><circle cx="15" cy="16.500" r="3" fill="#E7A6B8"/><circle cx="12" cy="12" r="2.600" fill="#E6C280"/>`,
+    shell: `<path d="M12 5c5 0 8 4 8 8 0 3-2 5-4 5H8c-2 0-4-2-4-5 0-4 3-8 8-8Z" fill="#F1D3C2"/><path d="M12 5v13M8 6.500l2 11.500M16 6.500l-2 11.500" stroke="#C98F7A" stroke-width="1.100" fill="none" stroke-linecap="round"/>`,
+    lantern: `<rect x="8" y="7" width="8" height="11" rx="3" fill="#F2A65A"/><path d="M10 7V5h4v2M10 18v1.500h4V18" stroke="#8A5A3C" stroke-width="1.400" fill="none" stroke-linecap="round"/><path d="M12 9.500v6" stroke="#FBE6B8" stroke-width="1.600" stroke-linecap="round"/>`
+  };
+  const PAIR_NAMES = { moon: "Moon", star: "Star", leaf: "Leaf", wave: "Wave", paw: "Paw print", flower: "Flower", shell: "Shell", lantern: "Lantern" };
+
+  function openPairsGame() {
+    const KS = window.KalaState;
+    const sheet = document.getElementById("modal-sheet");
+    let cards = [], open = [], moves = 0, busy = false, hideTimer = null, finished = false, earnedNote = "";
+    const deal = () => {
+      const kinds = Object.keys(PAIR_ART).sort(() => Math.random() - 0.5).slice(0, 6);
+      cards = kinds.concat(kinds).map(k => ({ kind: k, up: false, matched: false }));
+      for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+      open = []; moves = 0; busy = false; finished = false; earnedNote = "";
+      clearTimeout(hideTimer);
+    };
+    const draw = () => {
+      if (!document.getElementById("pairs-grid") && sheet.dataset.game !== "pairs") return; // the sheet moved on to something else
+      const found = cards.filter(c => c.matched).length / 2;
+      sheet.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);">Quiet Pairs</h2>
+          <button class="btn btn-ghost btn-sm" id="pairs-close-btn">Close</button>
+        </div>
+        <p class="sheet-helper">${finished ? escapeHtml(earnedNote) : "Turn two cards. If they match, they stay. No timer, take as long as you like."}</p>
+        <div class="pairs-grid" id="pairs-grid">
+          ${cards.map((c, i) => `
+            <button class="pair-card ${c.up || c.matched ? "is-up" : ""} ${c.matched ? "is-matched" : ""}" data-i="${i}" aria-label="${c.up || c.matched ? PAIR_NAMES[c.kind] : "Card " + (i + 1) + ", face down"}" ${c.matched ? "disabled" : ""}>
+              ${c.up || c.matched ? `<svg width="38" height="38" viewBox="0 0 24 24" aria-hidden="true">${PAIR_ART[c.kind]}</svg>` : `<span class="pair-back" aria-hidden="true"></span>`}
+            </button>`).join("")}
+        </div>
+        <div class="pairs-foot">
+          <span>${found} of 6 pairs · ${moves} ${moves === 1 ? "turn" : "turns"}</span>
+          <button class="btn ${finished ? "btn-primary" : "btn-ghost"} btn-sm" id="pairs-new-btn" style="width:auto;">${finished ? "Play again" : "Shuffle"}</button>
+        </div>`;
+      document.getElementById("pairs-close-btn").onclick = () => { clearTimeout(hideTimer); delete sheet.dataset.game; closeModal(); renderActiveScreen(); };
+      document.getElementById("pairs-new-btn").onclick = () => { deal(); draw(); };
+      sheet.querySelectorAll(".pair-card").forEach(b => { b.onclick = () => turn(Number(b.dataset.i)); });
+    };
+    const turn = i => {
+      const c = cards[i];
+      if (busy || finished || !c || c.up || c.matched) return;
+      c.up = true; open.push(i);
+      window.KalaAudio.waterPlink();
+      if (open.length === 2) {
+        moves++;
+        const [a, b] = open.map(n => cards[n]);
+        if (a.kind === b.kind) {
+          a.matched = b.matched = true; open = [];
+          window.KalaAudio.chime([659.25, 880]);
+          if (cards.every(k => k.matched)) finish();
+        } else {
+          busy = true;
+          hideTimer = setTimeout(() => { a.up = b.up = false; open = []; busy = false; draw(); }, 900);
+        }
+      }
+      draw();
+    };
+    const finish = () => {
+      finished = true;
+      const l = KS.getTodayLog();
+      if ((l.pairsEarned || 0) < PAIRS_EARN_PER_DAY) {
+        l.pairsEarned = (l.pairsEarned || 0) + 1;
+        KS.awardProgress(PAIRS_XP, PAIRS_MOONBEAMS, "Quiet Pairs");
+        earnedNote = `All six pairs found in ${moves} turns. +${kalaXp(PAIRS_XP)} XP and ${PAIRS_MOONBEAMS} Moonbeams.`;
+      } else {
+        earnedNote = `All six pairs found in ${moves} turns. No more points today, and it was still a nice pause.`;
+      }
+      if (window.PuppushRig && window.PuppushRig.queueAction) window.PuppushRig.queueAction("play");
+    };
+    sheet.dataset.game = "pairs";
+    deal();
+    draw();
+    sheet.scrollTop = 0;
+    document.getElementById("modal-backdrop").classList.add("open");
   }
 
   /* Fill Your Cup: drawing a card is free, "Mark complete" earns (3 cards a day at most) */
@@ -1020,7 +1280,7 @@ window.KalaUI = (() => {
         l.cupEarned = (l.cupEarned || 0) + 1;
         window.KalaState.awardProgress(3, 3, "Fill Your Cup");
         window.KalaAudio.chime();
-        showToast("Lovely. That one was for you · +3 XP");
+        showToast(`Lovely. That one was for you · +${kalaXp(3)} XP`);
       } else {
         window.KalaState.save();
         showToast("Lovely. No more points today, and it still counts for you.", 4200);
@@ -1094,6 +1354,144 @@ window.KalaUI = (() => {
     return parts[0] === new Date().getFullYear() ? label : `${label} ${parts[0]}`;
   }
 
+  /* Baby names log. A quiet list: a name, an optional note, and a mark for favourites.
+     Favourites sit first. Kept on this phone with the rest of her data, no XP. */
+  function openNamesModal() {
+    const KS = window.KalaState;
+    const sheet = document.getElementById("modal-sheet");
+    const star = on => `<svg width="20" height="20" viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.6Z"/></svg>`;
+    const draw = () => {
+      const list = KS.get().names.map((n, i) => ({ ...n, i }));
+      const ordered = list.filter(n => n.fav).concat(list.filter(n => !n.fav));
+      const favCount = list.filter(n => n.fav).length;
+      sheet.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);">Baby names</h2>
+          <button class="btn btn-ghost btn-sm" id="n-close-btn">Close</button>
+        </div>
+        <p class="sheet-helper">Any name that catches you, keep it here. There is no need to choose yet.</p>
+        <input type="text" id="n-input" class="input-field" maxlength="40" placeholder="A name" autocomplete="off" autocapitalize="words" aria-label="A name">
+        <div class="grat-line" style="margin-top:8px;">
+          <input type="text" id="n-note" class="input-field" maxlength="80" placeholder="What it means, or why you like it" autocomplete="off" aria-label="What it means, or why you like it">
+          <button class="btn btn-sage btn-sm" id="n-add-btn">Add</button>
+        </div>
+        ${list.length ? `<p class="n-count">${list.length} ${list.length === 1 ? "name" : "names"}${favCount ? ` · ${favCount} ${favCount === 1 ? "favourite" : "favourites"}` : ""}</p>` : ""}
+        <div class="q-list">
+          ${list.length === 0 ? `<p class="keepsake-empty">Nothing here yet.</p>` : ordered.map(n => `
+            <div class="q-row n-row ${n.fav ? "is-fav" : ""}">
+              <button class="n-fav-btn" data-i="${n.i}" aria-pressed="${n.fav ? "true" : "false"}" aria-label="${n.fav ? "Remove from favourites" : "Mark as a favourite"}">${star(n.fav)}</button>
+              <div class="n-body"><span class="n-name">${escapeHtml(n.text)}</span>${n.note ? `<span class="n-note">${escapeHtml(n.note)}</span>` : ""}</div>
+              <button class="btn btn-ghost btn-sm n-remove-btn" data-i="${n.i}" aria-label="Remove this name">Remove</button>
+            </div>`).join("")}
+        </div>`;
+      const input = document.getElementById("n-input"), note = document.getElementById("n-note");
+      input.value = nameDraft; note.value = nameNoteDraft;
+      input.oninput = () => { nameDraft = input.value; };
+      note.oninput = () => { nameNoteDraft = note.value; };
+      const add = () => {
+        const res = KS.addName(input.value, note.value);
+        if (!res.ok) { showToast(res.msg); input.focus(); return; }
+        nameDraft = ""; nameNoteDraft = "";
+        draw();
+        document.getElementById("n-input").focus();
+      };
+      document.getElementById("n-add-btn").onclick = add;
+      [input, note].forEach(f => { f.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } }; });
+      sheet.querySelectorAll(".n-fav-btn").forEach(b => { b.onclick = () => { KS.toggleNameFav(Number(b.dataset.i)); draw(); }; });
+      sheet.querySelectorAll(".n-remove-btn").forEach(b => { b.onclick = () => { KS.removeName(Number(b.dataset.i)); draw(); }; });
+      document.getElementById("n-close-btn").onclick = () => { closeModal(); renderActiveScreen(); };
+    };
+    draw();
+    sheet.scrollTop = 0;
+    document.getElementById("modal-backdrop").classList.add("open");
+  }
+
+  function openQuestionCount(st) {
+    const list = st.appointment && Array.isArray(st.appointment.questions) ? st.appointment.questions : [];
+    return list.filter(q => q && !q.asked).length;
+  }
+
+  /* Questions for the next appointment. Took the place of the Tide Pool game on 2026-12-21.
+     No XP here. It is a list, kept on this phone with the rest of her data. */
+  function openQuestionsModal() {
+    const KS = window.KalaState;
+    const sheet = document.getElementById("modal-sheet");
+    const draw = () => {
+      const ap = KS.get().appointment;
+      const list = ap.questions;
+      const anyAsked = list.some(q => q.asked);
+      sheet.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);">My questions</h2>
+          <button class="btn btn-ghost btn-sm" id="q-close-btn">Close</button>
+        </div>
+        <p class="sheet-helper">When something crosses your mind, put it here. It will be waiting at the appointment.</p>
+        <label class="q-date-label" for="q-date">Next appointment</label>
+        <input type="date" id="q-date" class="input-field" value="${escapeHtml(ap.date || "")}" style="margin:4px 0 12px;">
+        <div class="grat-line">
+          <input type="text" id="q-input" class="input-field" maxlength="160" placeholder="Something I want to ask" autocomplete="off" aria-label="Something I want to ask">
+          <button class="btn btn-sage btn-sm" id="q-add-btn">Add</button>
+        </div>
+        <div class="q-list">
+          ${list.length === 0 ? `<p class="keepsake-empty">Nothing here yet.</p>` : list.map((q, i) => `
+            <div class="q-row ${q.asked ? "is-asked" : ""}">
+              <label class="q-check"><input type="checkbox" data-i="${i}" ${q.asked ? "checked" : ""} aria-label="Asked"><span class="q-text">${escapeHtml(q.text)}</span></label>
+              <button class="btn btn-ghost btn-sm q-remove-btn" data-i="${i}" aria-label="Remove this question">Remove</button>
+            </div>`).join("")}
+        </div>
+        ${anyAsked ? `<button class="btn btn-ghost btn-sm" id="q-clear-btn" style="width:auto;margin-top:10px;">Clear the ones I have asked</button>` : ""}`;
+      const input = document.getElementById("q-input");
+      input.value = questionDraft;
+      input.oninput = () => { questionDraft = input.value; };
+      const add = () => {
+        const res = KS.addQuestion(input.value);
+        if (!res.ok) { showToast(res.msg); input.focus(); return; }
+        questionDraft = "";
+        draw();
+        document.getElementById("q-input").focus();
+      };
+      document.getElementById("q-add-btn").onclick = add;
+      input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+      document.getElementById("q-date").onchange = e => KS.setAppointmentDate(e.target.value);
+      sheet.querySelectorAll(".q-check input").forEach(c => { c.onchange = () => { KS.toggleQuestion(Number(c.dataset.i)); draw(); }; });
+      sheet.querySelectorAll(".q-remove-btn").forEach(b => { b.onclick = () => { KS.removeQuestion(Number(b.dataset.i)); draw(); }; });
+      const clearBtn = document.getElementById("q-clear-btn");
+      if (clearBtn) clearBtn.onclick = () => { KS.clearAskedQuestions(); draw(); };
+      document.getElementById("q-close-btn").onclick = () => { closeModal(); renderActiveScreen(); };
+    };
+    draw();
+    sheet.scrollTop = 0;
+    document.getElementById("modal-backdrop").classList.add("open");
+  }
+
+  /* A copy of the keepsake as one small page she can keep, print or send to herself.
+     Built on the phone and handed to the phone's own share or save sheet. Nothing is uploaded. */
+  function saveKeepsakeCopy(groups, reflectionText) {
+    const esc = escapeHtml;
+    const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My gratitude keepsake</title>
+<style>body{font-family:Georgia,serif;color:#4A2F52;background:#FDF1EC;max-width:640px;margin:0 auto;padding:32px 22px;line-height:1.5}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;color:#8E78B5}.when{font-size:12px;color:#7A6476}
+.entry{padding:10px 0;border-bottom:1px solid rgba(74,47,82,.12)}.reflect{background:#FFFAF7;border-radius:14px;padding:14px 16px;margin:18px 0;white-space:pre-line}
+@media print{body{background:#fff}}</style></head><body>
+<h1>My gratitude keepsake</h1><div class="when">Saved on ${esc(shortDate(window.KalaState.todayStr()))}</div>
+${reflectionText ? `<div class="reflect">${esc(reflectionText)}</div>` : ""}
+${groups.map(g => `<h2>${esc(g.theme.label)}</h2>${g.items.map(it => `<div class="entry">${esc(it.text)}<div class="when">${esc(shortDate(it.date))}</div></div>`).join("")}`).join("")}
+</body></html>`;
+    const name = `kala-keepsake-${window.KalaState.todayStr()}.html`;
+    const file = new File([page], name, { type: "text/html" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: "My gratitude keepsake" }).catch(() => {});
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast("A copy of your keepsake is saved");
+  }
+
   function openKeepsakeModal() {
     const st = window.KalaState.get();
     const sheet = document.getElementById("modal-sheet");
@@ -1130,6 +1528,7 @@ window.KalaUI = (() => {
         <h2 style="font-family:var(--font-serif);margin:0;color:var(--ink-primary);">My gratitude keepsake</h2>
         <button class="btn btn-ghost btn-sm" id="keepsake-close-btn">Close</button>
       </div>
+      ${entries.length ? `<button class="btn btn-sage btn-sm" id="keepsake-save-btn" style="width:auto;margin-bottom:12px;">Save a copy of my keepsake</button>` : ""}
       ${entries.length === 0
         ? `<p class="keepsake-empty">Your keepsake grows as you add to it.</p>`
         : `${reflection}
@@ -1145,6 +1544,8 @@ window.KalaUI = (() => {
       }`;
 
     document.getElementById("keepsake-close-btn").onclick = closeModal;
+    const saveCopyBtn = document.getElementById("keepsake-save-btn");
+    if (saveCopyBtn) saveCopyBtn.onclick = () => saveKeepsakeCopy(groups, reflection ? sheet.querySelector(".keepsake-reflection").innerText : "");
     sheet.scrollTop = 0;
     document.getElementById("modal-backdrop").classList.add("open");
   }
@@ -1169,13 +1570,26 @@ window.KalaUI = (() => {
     const box = document.getElementById("garden-sub-content");
 
     if (gardenSubtab === "garden") {
+      const ethereal = st.settings.gardenLook === "shore"; // the second look: a glowing shore at night
+      const bodyWorn = window.KALA_CONTENT.boutiqueItems.find(i => i.id === st.economy.equippedPuppush.body) || null;
       box.innerHTML = `
-        <div class="garden-canvas-wrap">
+        <div class="garden-canvas-wrap ${ethereal ? "is-shore" : ""}">
           <canvas id="garden-fx-canvas" width="440" height="340"></canvas>
           <div class="garden-items" aria-hidden="true">${gardenItemsMarkup(st.economy.equippedGarden)}</div>
+          <div class="garden-lights">${gardenLightsMarkup(st)}</div>
+          <canvas id="garden-life-canvas" width="440" height="340"></canvas>
           <div class="garden-puppush-slot" id="garden-pup-slot">
-            ${window.PuppushRig.renderSVG({ mood: "awake", equipped: st.economy.equippedPuppush, stage: pupStage.id , allowClip: true })}
+            ${window.PuppushRig.renderSVG({ mood: "awake", equipped: st.economy.equippedPuppush, stage: pupStage.id, allowClip: true, respectSchedule: false, alwaysPainted: true })}
           </div>
+        </div>
+        ${bodyWorn ? `<p class="garden-body-note">His ${escapeHtml(bodyWorn.name)} is put away while he plays in the garden.</p>` : ""}
+        <div class="seg-row garden-look-row" role="group" aria-label="Garden look">
+          <button class="seg-btn ${ethereal ? "" : "active"}" data-look="moonlight">Moonlight</button>
+          <button class="seg-btn ${ethereal ? "active" : ""}" data-look="shore">Glowing Shore</button>
+        </div>
+        <div class="card garden-lights-card">
+          <div class="garden-lights-line">${gardenLightsLine(st)}</div>
+          <button class="btn btn-ghost btn-sm" id="garden-keepsake-btn" style="width:auto;">Open my keepsake</button>
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -1186,7 +1600,7 @@ window.KalaUI = (() => {
             <button class="btn btn-primary btn-sm" id="goto-boutique-btn" style="width:auto;">Boutique</button>
           </div>
           <div class="xp-track"><div class="xp-fill" style="width:${pupStage.pct}%;"></div></div>
-          <div style="font-size:11.5px;color:var(--ink-muted);margin-top:5px;">${pupStage.xp} XP earned · ${st.economy.ownedItems.length} Boutique treasures unlocked</div>
+          <div style="font-size:11.5px;color:var(--ink-muted);margin-top:5px;">${pupStage.xp} XP earned · ${st.economy.starsLit || 0} garden stars lit · next star in ${window.KalaState.xpToNextStar()} XP</div>
         </div>`;
 
       document.getElementById("goto-boutique-btn").onclick = () => { gardenSubtab = "boutique"; renderGarden(); };
@@ -1195,7 +1609,20 @@ window.KalaUI = (() => {
         window.PuppushRig.triggerAnimation(document.getElementById("garden-pup-slot"), "hop");
         showToast("Puppush loves his Moonlight Garden");
       };
-      startGardenCanvas(st.economy.equippedGarden);
+      document.getElementById("garden-keepsake-btn").onclick = openKeepsakeModal;
+      box.querySelectorAll(".garden-look-row .seg-btn").forEach(b => {
+        b.onclick = () => { st.settings.gardenLook = b.dataset.look; window.KalaState.save(); renderGarden(); };
+      });
+      box.querySelectorAll(".garden-light").forEach(b => {
+        b.onclick = e => {
+          e.stopPropagation();
+          const g = gardenLightEntries(st)[Number(b.dataset.i)];
+          if (!g) return;
+          window.KalaAudio.chime();
+          showToast(`${shortDate(g.date)} · ${g.text}`, 6000);
+        };
+      });
+      startGardenCanvas(st.economy.equippedGarden, st.economy.starsLit || 0, ethereal);
     } else if (gardenSubtab === "boutique") {
       box.innerHTML = `
         <div class="card card-gold" style="display:flex;justify-content:space-between;align-items:center;">
@@ -1234,7 +1661,7 @@ window.KalaUI = (() => {
       const steps = st.nest.steps;
       box.innerHTML = `
         <div class="card card-sage">
-          <div style="font-weight:600;color:var(--ink-primary);">Our Home Before ${new Date((st.profile.dueDate || "2027-06-08") + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</div>
+          <div style="font-weight:600;color:var(--ink-primary);">Our Home Before ${new Date((st.profile.dueDate || "2027-06-15") + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</div>
           <p style="font-size:13px;color:var(--ink-muted);margin:4px 0 0;">Tiny 10-minute corners — big room & cupboard milestones are tagged <strong>Together</strong> so you never carry it alone.</p>
         </div>
         <div id="nest-list"></div>
@@ -1256,7 +1683,7 @@ window.KalaUI = (() => {
         chk.style.cssText = "width:20px;height:20px;margin-top:2px;accent-color:var(--accent-sage);cursor:pointer;";
         chk.onchange = () => {
           s.done = chk.checked;
-          if (s.done) { window.KalaState.awardProgress(8, 8, "Our Nest"); window.KalaAudio.chime(); showToast("Tiny home win · +8 XP"); }
+          if (s.done) { window.KalaState.awardProgress(8, 8, "Our Nest"); window.KalaAudio.chime(); showToast(`Tiny home win · +${kalaXp(8)} XP`); }
           else window.KalaState.save();
         };
         const body = document.createElement("div"); body.style.flex = "1";
@@ -1286,33 +1713,228 @@ window.KalaUI = (() => {
     return ids.map(id => (id === "gar_ferns" ? img(id) + img(id, " gi-flip") : img(id))).join("");
   }
 
-  function startGardenCanvas(equippedGarden) {
+  /* Gratitude lights. Every line she has saved is a small light in the garden, and a tap
+     reads it back. Lights are only ever added. The newest GARDEN_LIGHTS_SHOWN are on screen
+     and the keepsake holds all of them. Each sits at a fixed place worked out from its date. */
+  const GARDEN_LIGHTS_SHOWN = 14;
+  function gardenLightEntries(st) {
+    return (Array.isArray(st.gratitude) ? st.gratitude : [])
+      .filter(g => g && typeof g.text === "string" && g.text.trim() && typeof g.date === "string")
+      .slice()
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .slice(0, GARDEN_LIGHTS_SHOWN);
+  }
+  function gardenLightsMarkup(st) {
+    return gardenLightEntries(st).map((g, i) => {
+      let h = 7;
+      for (const ch of g.date) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+      const side = h % 2; // keep the middle clear for Puppush
+      const x = side ? 66 + (h % 29) : 5 + (h % 29);
+      const y = 52 + ((h >> 3) % 34);
+      return `<button type="button" class="garden-light" data-i="${i}" data-theme-id="${escapeHtml(g.theme || "")}" style="left:${x}%;top:${y}%;animation-delay:${(h % 40) / 10}s;" aria-label="Read what I was grateful for on ${escapeHtml(shortDate(g.date))}"></button>`;
+    }).join("");
+  }
+  function gardenLightsLine(st) {
+    const n = (Array.isArray(st.gratitude) ? st.gratitude : []).filter(g => g && typeof g.text === "string" && g.text.trim()).length;
+    if (n === 0) return "Each thing you are grateful for becomes a light in this garden.";
+    return `${n} ${n === 1 ? "light" : "lights"} in your garden, one for each thing you were grateful for. Tap a light to read it.`;
+  }
+
+  /* Painted creatures as sprite sheets with their own transparency (assets/garden-life/,
+     cached on demand like the Puppush clips). None are in use yet: the heron and the shore
+     life below are drawn in code until their painted clips are made. */
+  const GARDEN_LIFE = {};
+  const gardenLifeSheets = {};
+  function gardenLifeSheet(kind) {
+    let rec = gardenLifeSheets[kind];
+    if (!rec) {
+      rec = gardenLifeSheets[kind] = { img: new Image(), ok: false };
+      rec.img.onload = () => { rec.ok = true; };
+      rec.img.src = GARDEN_LIFE[kind].url;
+    }
+    return rec;
+  }
+
+  function startGardenCanvas(equippedGarden, starsLit = 0, ethereal = false) {
     const canvas = document.getElementById("garden-fx-canvas");
     if (!canvas) return;
     /* Stop the previous loop first, or every re-render leaves one more running */
     if (gardenRaf) { cancelAnimationFrame(gardenRaf); gardenRaf = null; }
     const ctx = canvas.getContext("2d");
     const stars = Array.from({ length: 34 }, () => ({ x: Math.random() * 440, y: 12 + Math.random() * 150, r: 0.7 + Math.random() * 1.4, p: Math.random() * 6 }));
+    /* Garden stars she has earned: larger, gold, and always in the same place */
+    const earned = Array.from({ length: Math.min(60, starsLit) }, (_, i) => {
+      const a = Math.sin((i + 1) * 12.9898) * 43758.5453, b = Math.sin((i + 1) * 78.233) * 12543.137;
+      return { x: 24 + (a - Math.floor(a)) * 392, y: 14 + (b - Math.floor(b)) * 96, p: i * 0.7 };
+    });
     const fireflies = Array.from({ length: 22 }, () => ({
       x: 20 + Math.random() * 400, y: 50 + Math.random() * 230,
       dx: (Math.random() - 0.5) * 0.45, dy: (Math.random() - 0.5) * 0.35, p: Math.random() * 6
     }));
 
-    function draw() {
-      ctx.clearRect(0, 0, 440, 340);
+    const lifeCanvas = document.getElementById("garden-life-canvas");
+    const lifeCtx = lifeCanvas ? lifeCanvas.getContext("2d") : null;
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now();
+    let lastPounce = t0 - 10000; // the first reaction can come about four seconds after the garden opens
+    const life = [];
+    const shore = ethereal;
+    /* Glowing Shore. A grey heron crosses the sky as a dark shape now and then, the surf
+       line breathes with blue light, and specks glow in the wet sand. Scene is 440 x 340,
+       the waterline of the painted backdrop sits near y = 222. */
+    /* The heron is a far-off shadow. He flies in low over the water, lands on the wet sand near
+       the palm or further along the shore, stands a while, then lifts off again. */
+    const HERON_SCALE = 0.56, HERON_FEET_Y = 237;
+    const heron = { state: "away", next: t0 + 4000, start: 0, dir: 1, x: 0, fromX: 0, fromY: 0, standFor: 0 };
+    const surfSpecks = Array.from({ length: 30 }, (_, i) => ({ x: 8 + Math.random() * 424, y: 226 + Math.random() * 26, p: Math.random() * 6, r: 0.8 + Math.random() * 1.3 }));
+    let heronSeen = false;
 
-      // Twinkling stars
-      stars.forEach(s => {
+    function heronAt(x, y, dir, paint) {
+      /* The bird itself is drawn by js/heron.js. Here it is only placed, sized and turned.
+         The canvas is 440 x 340 stretched over a nearly square box, so the height is corrected. */
+      const squash = canvas.clientHeight && canvas.clientWidth ? (canvas.clientWidth / canvas.clientHeight) * (340 / 440) : 1;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(HERON_SCALE * dir, HERON_SCALE * squash);
+      paint(squash);
+      ctx.restore();
+    }
+
+    function drawHeronVisit(now) {
+      const H = window.KalaHeron;
+      const bodyY = HERON_FEET_Y - 24 * HERON_SCALE; // where the flying body sits when the feet touch down
+      if (still) { heronAt(352, HERON_FEET_Y, -1, () => H.drawStanding(ctx, 0, { settle: 0 })); return; }
+      if (heron.state === "away") {
+        if (now < heron.next) return;
+        /* Near the palm he arrives from the right. Further along the shore he arrives from the left. */
+        const nearTree = Math.random() < 0.5;
+        heron.dir = nearTree ? -1 : 1;
+        heron.x = nearTree ? 92 + Math.random() * 26 : 330 + Math.random() * 44;
+        heron.fromX = nearTree ? 480 : -40;
+        heron.fromY = 118 + Math.random() * 36;
+        heron.state = "arrive"; heron.start = now; heronSeen = false;
+      }
+      const el = now - heron.start;
+      if (heron.state === "arrive") {
+        const dur = 11000, k = Math.min(1, el / dur);
+        const glide = 1 - Math.pow(1 - k, 1.7);            // he slows as he comes in
+        const x = heron.fromX + (heron.x - heron.fromX) * glide;
+        const y = heron.fromY + (bodyY - heron.fromY) * Math.pow(k, 1.5);
+        const brake = Math.max(0, (k - 0.8) / 0.2);        // the last stretch: legs down, wings braking
+        heronAt(x, y, heron.dir, () => H.draw(ctx, el / (300 - 110 * brake), { legs: brake, flare: brake }));
+        if (k >= 1) {
+          heron.state = "stand"; heron.start = now; heron.standFor = 24000 + Math.random() * 22000;
+          /* Puppush notices him land */
+          const slot = document.getElementById("garden-pup-slot");
+          if (slot && !heronSeen) { heronSeen = true; window.PuppushRig.playAction(slot, "hunt"); }
+        }
+      } else if (heron.state === "stand") {
+        heronAt(heron.x, HERON_FEET_Y, heron.dir, () => H.drawStanding(ctx, el, { settle: Math.max(0, 1 - el / 900) }));
+        if (el >= heron.standFor) { heron.state = "leave"; heron.start = now; }
+      } else if (heron.state === "leave") {
+        const dur = 9000, k = Math.min(1, el / dur);
+        if (el < 500) {                                     // wings open before he pushes off
+          heronAt(heron.x, HERON_FEET_Y, heron.dir, () => H.drawStanding(ctx, 0, { settle: el / 500 }));
+          return;
+        }
+        const g = (el - 500) / (dur - 500);
+        const toX = heron.dir > 0 ? 490 : -50;
+        const x = heron.x + (toX - heron.x) * g * g * 0.6 + (toX - heron.x) * g * 0.4;
+        const y = bodyY - (bodyY - 96) * Math.pow(g, 0.8);
+        const lift = Math.max(0, 1 - g / 0.16);             // legs tuck up soon after take-off
+        heronAt(x, y, heron.dir, () => H.draw(ctx, el / (210 + 90 * Math.min(1, g * 3)), { legs: lift, flare: lift * 0.7 }));
+        if (k >= 1) { heron.state = "away"; heron.next = now + 22000 + Math.random() * 26000; }
+      }
+    }
+
+    function drawShore(now) {
+      const el = still ? 0 : now - t0;
+      // surf: two soft bands of light that swell and fade along the painted waterline
+      for (let b = 0; b < 2; b++) {
+        const base = 221 + b * 11, glow = 0.16 + 0.14 * Math.sin(el / 1700 + b * 1.9);
+        ctx.beginPath();
+        for (let x = 0; x <= 440; x += 8) {
+          const y = base + Math.sin(x / 46 + el / 2300 + b * 2.1) * 3.2 + Math.sin(x / 17 - el / 1500) * 1.1;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(120, 235, 255, ${glow})`;
+        ctx.lineWidth = 2.6; ctx.shadowColor = "rgba(70, 215, 255, 0.9)"; ctx.shadowBlur = 9;
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      surfSpecks.forEach(k => {
+        const a = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(k.p + el / 620));
+        ctx.fillStyle = `rgba(150, 240, 255, ${a})`;
+        ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2); ctx.fill();
+      });
+      drawHeronVisit(now);
+    }
+
+
+    /* The life canvas is sized from its real box and the screen density, so sprites stay
+       sharp and are never stretched. Positions are still worked out in the 440 x 340 scene. */
+    let lifeW = 440, lifeH = 340;
+    if (lifeCanvas) {
+      const box = lifeCanvas.getBoundingClientRect();
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      if (box.width > 0 && box.height > 0) {
+        lifeCanvas.width = Math.round(box.width * dpr);
+        lifeCanvas.height = Math.round(box.height * dpr);
+      }
+      lifeW = lifeCanvas.width; lifeH = lifeCanvas.height;
+    }
+
+    function drawLife(now) {
+      if (!lifeCtx) return;
+      lifeCtx.clearRect(0, 0, lifeW, lifeH);
+      life.forEach(c => {
+        const def = GARDEN_LIFE[c.kind], sheet = gardenLifeSheet(c.kind);
+        if (!sheet.ok) return;
+        const el = still ? 0 : now - t0;
+        const a = el * c.speed * Math.PI * 2 + c.ph;
+        const x = c.cx + Math.sin(a) * c.ax, y = c.cy + Math.sin(a * 2.3) * c.ay;
+        const f = still ? 0 : Math.floor(el * def.fps / 1000) % def.frames;
+        const d = 150 * c.scale * (lifeH / 340); // one scale for both axes
+        lifeCtx.drawImage(sheet.img, (f % def.cols) * def.size, Math.floor(f / def.cols) * def.size, def.size, def.size, x * (lifeW / 440) - d / 2, y * (lifeH / 340) - d / 2, d, d);
+        /* Close to Puppush (centre, low): he reacts, at most once every 14 seconds */
+        if (!still && Math.abs(x - 220) < 46 && y > 190 && now - lastPounce > 14000) {
+          lastPounce = now;
+          const slot = document.getElementById("garden-pup-slot");
+          if (slot) window.PuppushRig.playAction(slot, Math.random() < 0.5 ? "play" : "hunt");
+        }
+      });
+    }
+
+    function draw(now = performance.now()) {
+      ctx.clearRect(0, 0, 440, 340);
+      drawLife(now);
+
+      if (shore) drawShore(now);
+
+      // Twinkling stars (the painted Milky Way carries the shore sky, so only a few there)
+      (shore ? stars.slice(0, 9) : stars).forEach(s => {
         s.p += 0.03;
         ctx.fillStyle = `rgba(255,253,248,${0.35 + 0.5 * Math.sin(s.p)})`;
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
       });
 
+      earned.forEach(s => {
+        s.p += 0.02;
+        const g = 0.65 + 0.35 * Math.sin(s.p);
+        ctx.fillStyle = `rgba(246, 214, 140, ${g})`;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const r = k % 2 ? 1.5 : 4.2, ang = (Math.PI / 4) * k - Math.PI / 2;
+          ctx.lineTo(s.x + Math.cos(ang) * r, s.y + Math.sin(ang) * r);
+        }
+        ctx.closePath(); ctx.fill();
+      });
+
       // The sky, moon and hill are the painted backdrop on .garden-canvas-wrap (assets/garden/moonlight-backdrop.webp).
       // This canvas only adds the twinkle, the garden treasures and the fireflies on top of it.
 
-      // Floating Golden Fireflies
-      fireflies.forEach(f => {
+      // Floating Golden Fireflies (not on the shore)
+      (shore ? [] : fireflies).forEach(f => {
         f.x += f.dx; f.y += f.dy; f.p += 0.04;
         if (f.x < 10 || f.x > 430) f.dx *= -1;
         if (f.y < 30 || f.y > 280) f.dy *= -1;
@@ -1348,6 +1970,10 @@ window.KalaUI = (() => {
           <span>Tiny Roaming Puppush on Pages</span>
           <input type="checkbox" id="set-roam" ${st.settings.roamingPuppush ? "checked" : ""}>
         </label>
+        <label style="display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px;">
+          <span>Quiet night view (11 PM to 6 AM)</span>
+          <input type="checkbox" id="set-night-quiet" ${st.settings.nightQuiet === true ? "checked" : ""}>
+        </label>
         <label style="display:flex;justify-content:space-between;align-items:center;font-size:14px;">
           <span>Soft Acoustic Chimes & Purrs</span>
           <input type="checkbox" id="set-sound" ${st.settings.soundEnabled ? "checked" : ""}>
@@ -1357,7 +1983,7 @@ window.KalaUI = (() => {
       <div class="card">
         <div style="font-weight:600;color:var(--ink-primary);margin-bottom:8px;">Timeline (Pregnancy → 18 Months)</div>
         <label style="font-size:12.5px;color:var(--ink-muted);">Estimated Due Date</label>
-        <input type="date" id="set-edd" class="input-field" value="${st.profile.dueDate || "2027-06-08"}" style="margin:4px 0 10px;">
+        <input type="date" id="set-edd" class="input-field" value="${st.profile.dueDate || "2027-06-15"}" style="margin:4px 0 10px;">
         <label style="font-size:12.5px;color:var(--ink-muted);">Baby's Birth Date (leave blank until baby arrives)</label>
         <input type="date" id="set-birth" class="input-field" value="${st.profile.birthDate || ""}" style="margin:4px 0 10px;">
         <label style="font-size:12.5px;color:var(--ink-muted);">Preview / Override Phase</label>
@@ -1394,6 +2020,7 @@ window.KalaUI = (() => {
     document.getElementById("set-theme-light").onclick = () => { st.settings.theme = "light"; window.KalaState.save(); openSettings(); };
     document.getElementById("set-theme-dark").onclick = () => { st.settings.theme = "dark"; window.KalaState.save(); openSettings(); };
     document.getElementById("set-roam").onchange = e => { st.settings.roamingPuppush = e.target.checked; window.KalaState.save(); window.PuppushRoamer.setTab(currentTab); };
+    document.getElementById("set-night-quiet").onchange = e => { st.settings.nightQuiet = e.target.checked; window.KalaState.save(); applyTheme(); renderActiveScreen(); };
     document.getElementById("set-sound").onchange = e => { st.settings.soundEnabled = e.target.checked; window.KalaState.save(); };
     document.getElementById("set-edd").onchange = e => { st.profile.dueDate = e.target.value; st.meta = st.meta || {}; st.meta.eddOwn = true; window.KalaState.save(); };
     document.getElementById("set-birth").onchange = e => { st.profile.birthDate = e.target.value || null; window.KalaState.save(); };
