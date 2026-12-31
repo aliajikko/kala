@@ -87,6 +87,9 @@ window.KalaUI = (() => {
   function applyTheme() {
     /* The quiet night view always uses the dark look, whatever her daytime choice is */
     document.documentElement.setAttribute("data-theme", (window.KalaState.get().settings.theme === "dark" || nightQuietOn()) ? "dark" : "light");
+    /* The first week of January 2027 wears a little gold */
+    if (window.KalaState.newYearLookOn()) document.documentElement.setAttribute("data-season", "newyear");
+    else document.documentElement.removeAttribute("data-season");
   }
 
   function renderNav() {
@@ -306,6 +309,14 @@ window.KalaUI = (() => {
         <p class="subtitle">${lc.phase.label} · ${lc.isPostpartum ? lc.badge : `${lc.daysLeft} days to go`}</p>
         ${lc.isPostpartum ? "" : `<p class="due-line">${lc.badge} · Due ${escapeHtml(lc.dueLabel)}</p>`}
       </div>
+      ${window.KalaState.newYearGiftOn() ? `
+      <div class="card ny-wish">
+        <span class="badge badge-gold">New Year 2027</span>
+        <h2 class="ny-wish-title">Happy New Year, Aima</h2>
+        <p class="ny-wish-text">Here is to a gentle and bright 2027, the year we meet our little one. Thank you for everything you carry so quietly.</p>
+        <p class="ny-wish-text">A small gift: everything you do ${window.KalaState.xpBoost().note.includes("last day") ? "today still counts ten times" : "today and tomorrow counts ten times"}.</p>
+        <p class="ny-wish-sign">With all my love, and a purr from Puppush</p>
+      </div>` : ""}
 
       <div class="puppush-stage" id="today-pup-stage">
         <div class="puppush-hero-wrap" id="today-pup-wrap">
@@ -319,7 +330,7 @@ window.KalaUI = (() => {
           <button class="btn btn-ghost btn-sm" id="quiet-all-btn">Show me the rest of today</button>
         </div>` : ""}
         <div class="xp-bar-wrap">
-          ${window.KalaState.xpBoostActive() ? `<div class="xp-boost-note"><span class="badge badge-gold">Double XP</span><span>Counts twice until 31 December</span></div>` : ""}
+          ${(b => b ? `<div class="xp-boost-note"><span class="badge badge-gold">${b.badge}</span><span>${b.note}</span></div>` : "")(window.KalaState.xpBoost())}
           <div class="xp-bar-meta">
             <span>${pupStage.label}</span>
             <span>${pupStage.toNext > 0 ? `${pupStage.xp} XP · ${pupStage.toNext} XP to grow` : `${pupStage.xp} XP · Fully Grown`}</span>
@@ -1905,11 +1916,38 @@ ${groups.map(g => `<h2>${esc(g.theme.label)}</h2>${g.items.map(it => `<div class
       });
     }
 
+    /* New Year week: now and then a soft burst of gold and rose opens high in the sky and fades.
+       Slow and quiet, more like lanterns of light than fireworks. */
+    const newYear = window.KalaState.newYearLookOn();
+    const bursts = [];
+    let nextBurst = t0 + 1500;
+    function drawNewYearSky(now) {
+      if (now >= nextBurst && bursts.length < 3) {
+        const hues = [[242, 196, 141], [231, 166, 184], [230, 194, 128], [190, 170, 235]];
+        bursts.push({ x: 60 + Math.random() * 320, y: 34 + Math.random() * 78, start: now, dur: 2600 + Math.random() * 900, r: 20 + Math.random() * 16, n: 12 + Math.floor(Math.random() * 5), c: hues[Math.floor(Math.random() * hues.length)], spin: Math.random() * 6 });
+        nextBurst = now + 2200 + Math.random() * 3200;
+      }
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i], k = (now - b.start) / b.dur;
+        if (k >= 1) { bursts.splice(i, 1); continue; }
+        const grow = 1 - Math.pow(1 - k, 3), fade = k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75;
+        for (let j = 0; j < b.n; j++) {
+          const a = b.spin + (j / b.n) * Math.PI * 2;
+          const px = b.x + Math.cos(a) * b.r * grow, py = b.y + Math.sin(a) * b.r * grow + k * k * 7;
+          ctx.fillStyle = `rgba(${b.c[0]}, ${b.c[1]}, ${b.c[2]}, ${0.85 * fade})`;
+          ctx.beginPath(); ctx.arc(px, py, 1.5 * (1 - k * 0.4), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = `rgba(${b.c[0]}, ${b.c[1]}, ${b.c[2]}, ${0.28 * fade})`;
+          ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * b.r * grow * 0.6, b.y + Math.sin(a) * b.r * grow * 0.6 + k * k * 4, 1, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
     function draw(now = performance.now()) {
       ctx.clearRect(0, 0, 440, 340);
       drawLife(now);
 
       if (shore) drawShore(now);
+      if (newYear && !still) drawNewYearSky(now);
 
       // Twinkling stars (the painted Milky Way carries the shore sky, so only a few there)
       (shore ? stars.slice(0, 9) : stars).forEach(s => {

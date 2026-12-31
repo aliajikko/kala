@@ -44,8 +44,21 @@ window.KalaState = (() => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  function xpBoostActive() { return todayStr() <= XP_BOOST_UNTIL; }
-  function xpMultiplier() { return xpBoostActive() ? XP_BOOST_FACTOR : 1; }
+  /* New Year 2027: a gift of ten times XP on 1 and 2 January, a wish on those two days,
+     and a light festive look for the first week. All of it ends by itself. */
+  const NEW_YEAR_GIFT = { from: "2027-01-01", to: "2027-01-02", factor: 10 };
+  const NEW_YEAR_LOOK = { from: "2027-01-01", to: "2027-01-07" };
+  function newYearGiftOn() { const d = todayStr(); return d >= NEW_YEAR_GIFT.from && d <= NEW_YEAR_GIFT.to; }
+  function newYearLookOn() { const d = todayStr(); return d >= NEW_YEAR_LOOK.from && d <= NEW_YEAR_LOOK.to; }
+  /* The boost running today, or null: { factor, badge, note } */
+  function xpBoost() {
+    const d = todayStr();
+    if (newYearGiftOn()) return { factor: NEW_YEAR_GIFT.factor, badge: "10x XP", note: d === NEW_YEAR_GIFT.to ? "Your New Year gift, today is the last day" : "Your New Year gift, today and tomorrow" };
+    if (d <= XP_BOOST_UNTIL) return { factor: XP_BOOST_FACTOR, badge: "Double XP", note: "Counts twice until 31 December" };
+    return null;
+  }
+  function xpBoostActive() { return Boolean(xpBoost()); }
+  function xpMultiplier() { const b = xpBoost(); return b ? b.factor : 1; }
   /* What an award of n base XP really gives right now. Every "+N XP" label goes through this. */
   function xpShown(n) { return Math.ceil((Number(n) || 0) * XP_BASE_RATE) * xpMultiplier(); }
 
@@ -566,7 +579,7 @@ window.KalaState = (() => {
     get, save, replaceAll, subscribe, todayStr, getTodayLog,
     getPuppushStage, getLifecycle, awardProgress, logWaterGlass, buyOrEquip,
     MOVE_DAILY_XP_CAP, movementXpLeft, reserveMovementXp, awardMovement,
-    xpBoostActive, xpShown, XP_BOOST_UNTIL, STAR_EVERY_XP, STAR_MOONBEAMS, xpToNextStar,
+    xpBoostActive, xpBoost, newYearGiftOn, newYearLookOn, xpShown, XP_BOOST_UNTIL, STAR_EVERY_XP, STAR_MOONBEAMS, xpToNextStar,
     addName, toggleNameFav, removeName,
     addQuestion, toggleQuestion, removeQuestion, clearAskedQuestions, setAppointmentDate,
     PLAN_MAX_PER_DAY, PLAN_XP, PLAN_TEXT_MAX, planDayKey, getPlans, addPlan, removePlan, completePlan, movePlan,
