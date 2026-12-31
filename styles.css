@@ -1035,3 +1035,24 @@ body::before {
 .pair-back { width: 14px; height: 14px; border-radius: 50%; background: #E6C280; opacity: 0.75; box-shadow: 5px -3px 0 0 #4A4369 inset; }
 .pairs-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink-muted); }
 @media (prefers-reduced-motion: reduce) { .pair-card { transition: none; } }
+
+/* New Year 2027: the wish card on 1 and 2 January, and a little gold for the first week */
+.ny-wish { position: relative; overflow: hidden; text-align: center; border: 1.5px solid rgba(230, 194, 128, 0.7); background: linear-gradient(165deg, #FFF6E6, #FDE9E4 60%, #F3E6F7); }
+.ny-wish::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.7;
+  background-image: radial-gradient(circle, #E6C280 0 1.5px, transparent 2px), radial-gradient(circle, #E7A6B8 0 1.2px, transparent 1.8px), radial-gradient(circle, #F2C48D 0 1px, transparent 1.6px);
+  background-size: 74px 62px, 96px 84px, 52px 70px; background-position: 12px 8px, 40px 30px, 26px 46px; animation: ny-twinkle 5s ease-in-out infinite; }
+.ny-wish > * { position: relative; }
+.ny-wish-title { font-family: var(--font-serif); font-size: 23px; margin: 10px 0 8px; color: #4A2F52; }
+.ny-wish-text { font-size: 14px; line-height: 1.5; color: #5C4460; margin: 0 0 8px; }
+.ny-wish-sign { font-family: var(--font-serif); font-style: italic; font-size: 14px; color: #8A5A3C; margin: 10px 0 2px; }
+[data-theme="dark"] .ny-wish { background: linear-gradient(165deg, #3A3050, #2C3A46); border-color: rgba(230, 194, 128, 0.55); }
+[data-theme="dark"] .ny-wish-title { color: #FBE6B8; }
+[data-theme="dark"] .ny-wish-text { color: #E3DDE8; }
+[data-theme="dark"] .ny-wish-sign { color: #E6C280; }
+@keyframes ny-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.8; } }
+[data-season="newyear"] .today-sky::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 244, 214, 0.95) 0 1.4px, transparent 2px), radial-gradient(circle, rgba(230, 194, 128, 0.9) 0 1.2px, transparent 1.8px), radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 1px, transparent 1.5px);
+  background-size: 88px 58px, 64px 76px, 46px 52px; background-position: 20px 10px, 48px 24px, 8px 34px; animation: ny-twinkle 4.5s ease-in-out infinite; }
+[data-season="newyear"] .hero-greeting::after { content: "2027"; display: inline-block; vertical-align: middle; margin-left: 10px; padding: 2px 9px; border-radius: 999px; font-family: var(--font-sans); font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; color: #6B4A1E; background: linear-gradient(120deg, #F6DFA8, #E6C280); }
+[data-season="newyear"] .xp-boost-note .badge { background: linear-gradient(120deg, #F6DFA8, #E6C280); color: #5A3D14; }
+@media (prefers-reduced-motion: reduce) { .ny-wish::before, [data-season="newyear"] .today-sky::after { animation: none; } }
